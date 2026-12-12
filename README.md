@@ -9,8 +9,8 @@ machine every time scripts are pushed.
 
 1. Open the repo in the GitHub app or on github.com.
 2. Go to **Actions** → **Render videos** to watch a render run. A 10-second clip
-   takes about 3–5 minutes from push to finished video. Most of that is setting
-   up the machine; the render itself takes under a minute.
+   takes about 1–2 minutes from push to finished video. Blender's own render
+   takes about 20 seconds of that.
 3. When the run finishes, open **Releases** (on the repo's main page). Each
    render is its own release, newest first. Tap the `.mp4` file to play or
    download it.
