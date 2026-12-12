@@ -1,0 +1,146 @@
+# Renders PS1-style videos on a temporary GitHub Linux machine.
+#
+# Every push that changes a video (videos/<name>/) renders that video. A push
+# that changes only the shared code (ps1kit/, tools/) re-renders the newest
+# video. You can also start it by hand: Actions -> Render videos -> Run workflow.
+#
+# Each finished MP4 is attached to the run (Artifacts) and published as a
+# GitHub Release, so it gets a direct link that works on a phone.
+
+name: Render videos
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "videos/**"
+      - "ps1kit/**"
+      - "tools/**"
+      - ".github/workflows/render.yml"
+  workflow_dispatch:
+    inputs:
+      videos:
+        description: "Video folder name(s) under videos/, separated by spaces. Type all for every video. Leave empty for the newest one."
+        required: false
+        default: ""
+
+permissions:
+  contents: write  # needed to publish each video as a GitHub Release
+
+concurrency:
+  group: render-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BLENDER_SERIES: "4.5"  # Blender 4.5 LTS; the newest 4.5.x build is used
+
+jobs:
+  plan:
+    name: Pick videos
+    runs-on: ubuntu-latest
+    outputs:
+      videos: ${{ steps.pick.outputs.videos }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Decide what to render
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          REQUESTED: ${{ github.event.inputs.videos }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          videos=$(python3 tools/pick_videos.py)
+          echo "Videos to render: $videos"
+          echo "videos=$videos" >> "$GITHUB_OUTPUT"
+
+  render:
+    name: Render ${{ matrix.video }}
+    needs: plan
+    if: needs.plan.outputs.videos != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        video: ${{ fromJSON(needs.plan.outputs.videos) }}
+    env:
+      VIDEO: ${{ matrix.video }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install ffmpeg and Blender's system libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            ffmpeg libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1
+
+      - name: Find the newest Blender ${{ env.BLENDER_SERIES }} build
+        id: blender
+        run: |
+          index=$(curl -fsSL --retry 5 --retry-delay 5 "https://download.blender.org/release/Blender${BLENDER_SERIES}/")
+          file=$(grep -oE "blender-${BLENDER_SERIES}\.[0-9]+-linux-x64\.tar\.xz" <<<"$index" | sort -uV | tail -n1)
+          if [ -z "$file" ]; then
+            echo "::error::No Linux build found for Blender ${BLENDER_SERIES}"
+            exit 1
+          fi
+          echo "Using $file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Blender from cache
+        id: cache
+        uses: actions/cache@v5
+        with:
+          path: ~/blender
+          key: ${{ steps.blender.outputs.file }}
+
+      - name: Download Blender
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          FILE: ${{ steps.blender.outputs.file }}
+        run: |
+          curl -fL --retry 5 --retry-delay 5 -o /tmp/blender.tar.xz \
+            "https://download.blender.org/release/Blender${BLENDER_SERIES}/${FILE}"
+          mkdir -p ~/blender
+          tar -xJf /tmp/blender.tar.xz -C ~/blender --strip-components=1
+          rm /tmp/blender.tar.xz
+
+      - name: Check Blender
+        run: |
+          echo "$HOME/blender" >> "$GITHUB_PATH"
+          ~/blender/blender --version
+
+      - name: Render ${{ matrix.video }}
+        run: blender -b --factory-startup --python-exit-code 1 -P tools/render_video.py -- "videos/$VIDEO"
+
+      - name: Attach the video to this run (Artifacts)
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.video }}
+          path: out/${{ matrix.video }}/${{ matrix.video }}.mp4
+          retention-days: 14
+          compression-level: 0
+
+      - name: Publish the video as a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${VIDEO}-run${GITHUB_RUN_NUMBER}"
+          if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then tag="${tag}.${GITHUB_RUN_ATTEMPT}"; fi
+          title=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['title'])" "out/$VIDEO/info.json")
+          mp4="out/$VIDEO/$VIDEO.mp4"
+          gh release create "$tag" "$mp4" \
+            --target "$GITHUB_SHA" \
+            --title "$title (render #$GITHUB_RUN_NUMBER)" \
+            --notes "Rendered from commit ${GITHUB_SHA::7} on branch ${GITHUB_REF_NAME}. Tap ${VIDEO}.mp4 below to play or download it."
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$VIDEO.mp4"
+          page="https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
+          {
+            echo "## $title"
+            echo ""
+            echo "- [Play or download the MP4]($url)"
+            echo "- [Release page]($page)"
+          } >> "$GITHUB_STEP_SUMMARY"
