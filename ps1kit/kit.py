@@ -139,9 +139,13 @@ class MeshBuilder:
         self._finish_new(res["verts"], material, smooth, uv_scale)
 
     def cylinder(self, radius=0.5, depth=1.0, segments=6, location=(0, 0, 0), rotation=(0, 0, 0),
-                 material=None, radius_top=None, caps=True, uv_scale=1, smooth=False, frame=None):
-        """Cylinder (or truncated cone) standing on the Z axis, centred on location."""
-        m = self._matrix(location, rotation, (1, 1, 1), frame)
+                 material=None, radius_top=None, caps=True, uv_scale=1, smooth=False, frame=None,
+                 scale=(1, 1, 1)):
+        """Cylinder (or truncated cone) standing on the Z axis, centred on location.
+
+        radius is the bottom radius; radius_top the top one (defaults to radius).
+        """
+        m = self._matrix(location, rotation, scale, frame)
         res = bmesh.ops.create_cone(
             self.bm, cap_ends=caps, cap_tris=False, segments=segments,
             radius1=radius, radius2=radius if radius_top is None else radius_top,
@@ -228,6 +232,59 @@ class MeshBuilder:
         for f in new:
             f.material_index = slot
             f.smooth = smooth
+
+    def prism(self, outline, depth, location=(0, 0, 0), rotation=(0, 0, 0), material=None,
+              side_material=None, frame=None, uv_tile=0.25):
+        """Extrude a flat 2-D outline [(x, z), ...] by depth along Y.
+
+        Good for guitar bodies, signs and cut-out shapes. The outline may be
+        concave. Front and back faces get UVs spanning the outline's bounds.
+        """
+        m = self._matrix(location, rotation, (1, 1, 1), frame)
+        xs = [p[0] for p in outline]
+        zs = [p[1] for p in outline]
+        x0, z0 = min(xs), min(zs)
+        w, h = max(max(xs) - x0, 1e-6), max(max(zs) - z0, 1e-6)
+        front = [self.bm.verts.new(m @ Vector((x, -depth / 2, z))) for x, z in outline]
+        back = [self.bm.verts.new(m @ Vector((x, depth / 2, z))) for x, z in outline]
+        caps = [self.bm.faces.new(front), self.bm.faces.new(list(reversed(back)))]
+        for f in caps:
+            for loop in f.loops:
+                i = (front.index(loop.vert) if loop.vert in front else back.index(loop.vert))
+                loop[self.uv].uv = ((outline[i][0] - x0) / w, (outline[i][1] - z0) / h)
+        sides = []
+        dist = 0.0
+        n = len(outline)
+        for i in range(n):
+            j = (i + 1) % n
+            seg = (Vector(outline[j]) - Vector(outline[i])).length
+            f = self.bm.faces.new((front[i], front[j], back[j], back[i]))
+            for loop, uv in zip(f.loops, ((dist, 0), (dist + seg, 0), (dist + seg, 1), (dist, 1))):
+                loop[self.uv].uv = (uv[0] / uv_tile, uv[1] * depth / uv_tile)
+            dist += seg
+            sides.append(f)
+        bmesh.ops.recalc_face_normals(self.bm, faces=caps + sides)
+        cap_slot = self._slot(material)
+        side_slot = self._slot(side_material or material)
+        for f in caps:
+            f.material_index = cap_slot
+            f.smooth = False
+        for f in sides:
+            f.material_index = side_slot
+            f.smooth = False
+
+    def beam(self, start, end, width=0.03, thickness=None, material=None, frame=None, uv_scale=1):
+        """Square-section bar from start to end: straps, wires, rails, planks."""
+        a, b = Vector(start), Vector(end)
+        d = b - a
+        length = max(d.length, 1e-6)
+        rot = d.to_track_quat("Z", "Y").to_matrix().to_4x4()
+        m = Matrix.Translation((a + b) / 2) @ rot @ Matrix.Diagonal(
+            (width, thickness or width, length, 1.0))
+        if frame is not None:
+            m = frame @ m
+        res = bmesh.ops.create_cube(self.bm, size=1.0, matrix=m, calc_uvs=True)
+        self._finish_new(res["verts"], material, False, uv_scale)
 
     def finish(self):
         """Turn what was built into a scene object and return it."""
@@ -346,7 +403,8 @@ class Kit:
         """Small palette texture, like the PS1's 4-bit CLUT textures.
 
         colors: 2+ sRGB colours, darkest to lightest. pattern: noise, fine,
-        bark, planks, bricks, grain, checker or plain.
+        bark, planks, bricks, grain, radial (bright centre, like a sunburst),
+        checker or plain.
         """
         rng = np.random.default_rng(self.rng.randrange(1 << 30) if seed is None else seed)
         s = size
@@ -369,6 +427,10 @@ class Kit:
             x = np.arange(s)[None, :]
             mortar = (y % rows == 0) | (((x + (y // rows % 2) * rows) % (rows * 2)) == 0)
             v = np.where(mortar, 0.08, v)
+        elif pattern == "radial":
+            y, x = np.mgrid[0:s, 0:s] + 0.5
+            r = np.hypot(x - s / 2, y - s / 2) / (s / 2)
+            v = 1 - np.clip(r, 0, 1) ** 1.6 + 0.08 * rng.random((s, s))
         elif pattern == "checker":
             q = max(s // 8, 1)
             v = (((np.arange(s)[:, None] // q) + (np.arange(s)[None, :] // q)) % 2) * 0.8 + 0.1
