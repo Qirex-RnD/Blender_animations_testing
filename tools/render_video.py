@@ -15,6 +15,12 @@ Options (after the folder):
 A video folder holds:
     scene.py   SETTINGS dict, build(kit), and optionally on_frame(kit, frame, t)
     music.py   compose(synth, seconds) -> stereo numpy array (optional)
+
+SETTINGS["kit"] picks the toolkit that builds and renders the scene:
+"ps1kit" (the default: low-res PS1 look, upscaled with nearest neighbour) or
+"motionkit" (flat full-resolution motion graphics). SETTINGS may also set
+"upscale" (default 5), "video_filter" (extra ffmpeg filters, e.g. grain) and
+"crf" (x264 quality, default 16).
 """
 
 import argparse
@@ -31,7 +37,7 @@ sys.path.insert(0, ROOT)
 
 import bpy  # noqa: E402,F401
 
-from ps1kit import Kit, synth  # noqa: E402
+from ps1kit import synth  # noqa: E402
 
 
 def log(msg):
@@ -71,6 +77,7 @@ def main():
     log(f"== {title} ({slug})")
 
     t0 = time.time()
+    Kit = importlib.import_module(settings.get("kit", "ps1kit")).Kit
     kit = Kit(settings)
     scene_mod.build(kit)
     kit.prepare()
@@ -119,8 +126,14 @@ def main():
         if wav:
             start = (frames[0] - 1) / kit.fps
             cmd += ["-ss", f"{start:.3f}", "-i", wav]
-        cmd += ["-vf", f"scale=trunc(iw*{scale}/2)*2:trunc(ih*{scale}/2)*2:flags=neighbor,format=yuv420p",
-                "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-r", f"{fps:g}"]
+        filters = []
+        if scale != 1:
+            filters.append(f"scale=trunc(iw*{scale}/2)*2:trunc(ih*{scale}/2)*2:flags=neighbor")
+        if settings.get("video_filter"):
+            filters.append(settings["video_filter"])
+        filters.append("format=yuv420p")
+        cmd += ["-vf", ",".join(filters),
+                "-c:v", "libx264", "-preset", "slow", "-crf", str(settings.get("crf", 16)), "-r", f"{fps:g}"]
         if wav:
             cmd += ["-c:a", "aac", "-b:a", "192k", "-shortest"]
         cmd += ["-movflags", "+faststart", mp4]

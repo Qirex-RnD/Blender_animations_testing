@@ -1,8 +1,10 @@
-# Renders PS1-style videos on a temporary GitHub Linux machine.
+# Renders the videos on a temporary GitHub Linux machine: PS1-style 3D scenes
+# (ps1kit, Cycles) and flat motion graphics (motionkit, Workbench through
+# Mesa's software OpenGL, since the machine has no GPU).
 #
 # Every push that changes a video (videos/<name>/) renders that video. A push
-# that changes only the shared code (ps1kit/, tools/) re-renders the newest
-# video. You can also start it by hand: Actions -> Render videos -> Run workflow.
+# that changes only the shared code (ps1kit/, motionkit/, tools/) re-renders
+# the newest video. You can also start it by hand: Actions -> Render videos -> Run workflow.
 #
 # Each finished MP4 is attached to the run (Artifacts) and published as a
 # GitHub Release, so it gets a direct link that works on a phone.
@@ -15,6 +17,7 @@ on:
     paths:
       - "videos/**"
       - "ps1kit/**"
+      - "motionkit/**"
       - "tools/**"
       - ".github/workflows/render.yml"
   workflow_dispatch:
@@ -62,7 +65,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.videos != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -76,7 +79,8 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
-            ffmpeg libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1
+            ffmpeg libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libgl1 libegl1 \
+            libegl-mesa0 libgl1-mesa-dri libgbm1
 
       - name: Find the newest Blender ${{ env.BLENDER_SERIES }} build
         id: blender

@@ -1,16 +1,19 @@
 # Blender animations testing
 
-Short PS1-style videos made entirely from Python scripts. Blender builds and
+Short vertical videos made entirely from Python scripts. Blender builds and
 renders each scene, a small synthesiser writes the music, and ffmpeg combines
-them into an MP4. A GitHub Action does all of this on a temporary Linux
+them into an MP4. There are two kinds: PS1-style 3D scenes (`ps1kit`) and
+flat motion graphics with bold type and shapes (`motionkit`), such as the
+Wrapped-style year-in-music recap in `videos/wrapped-2026`. A GitHub Action does all of this on a temporary Linux
 machine every time scripts are pushed.
 
 ## Watching the videos
 
 1. Open the repo in the GitHub app or on github.com.
-2. Go to **Actions** → **Render videos** to watch a render run. A 10-second clip
-   takes about 1–2 minutes from push to finished video. Blender's own render
-   takes about 20 seconds of that.
+2. Go to **Actions** → **Render videos** to watch a render run. A 10-second
+   PS1 clip takes about 1–2 minutes from push to finished video. Motion
+   graphics render at full 1080×1920 and take about a second per frame, so the
+   34-second Wrapped video takes about 20 minutes.
 3. When the run finishes, open **Releases** (on the repo's main page). Each
    render is its own release, newest first. Tap the `.mp4` file to play or
    download it.
@@ -38,7 +41,11 @@ video folder name (or `all`), or leave it empty to render the newest video.
 | `videos/<name>/music.py` | That video's soundtrack: `compose(synth, seconds)`. |
 | `ps1kit/kit.py` | The PS1 look: vertex lighting and fog, wobbly vertex snapping, warped textures, low resolution, 15-bit colour with dithering. |
 | `ps1kit/figure.py` | Low-poly people: rigid body parts posed with simple IK, and footwork that keeps feet planted. |
-| `ps1kit/synth.py` | A small numpy synthesiser: oscillators, envelopes, filters, echo, reverb. |
+| `ps1kit/synth.py` | A small numpy synthesiser: oscillators, envelopes, filters, echo, reverb. Both kinds of video use it. |
+| `motionkit/kit.py` | Flat motion graphics: shapes, text, pictures and lines as nodes you move, scale, turn and fade each frame. |
+| `motionkit/anim.py` | Easing and timing helpers (pops, slides, count-ups, beat pulses). |
+| `motionkit/art.py` | Colours and small numpy drawings for album covers, artwork and gradients. |
+| `motionkit/fonts/` | Archivo Black and Poppins (SIL Open Font License, licences included). |
 | `tools/render_video.py` | Renders one video folder to `out/<name>/<name>.mp4`. |
 | `tools/pick_videos.py` | Decides which videos a push should render. |
 | `archive/<name>/` | Finished videos kept as self-contained snapshots (their own copy of the code), so new work can't break them. Not rendered by pushes. See each folder's README. |
@@ -46,7 +53,7 @@ video folder name (or `all`), or leave it empty to render the newest video.
 ### Which videos a push renders
 
 - A push that changes files in `videos/<name>/` renders those videos.
-- A push that changes only shared code (`ps1kit/`, `tools/`, the workflow)
+- A push that changes only shared code (`ps1kit/`, `motionkit/`, `tools/`, the workflow)
   re-renders the most recently changed video.
 - A push that changes nothing above (for example, only this README) renders
   nothing.
@@ -69,6 +76,10 @@ python tools/render_video.py videos/night-forest --step 12 --no-video   # quick 
 The result is written to `out/night-forest/`: `night-forest.mp4`, the frames,
 and `music.wav`.
 
+Motion-graphics videos use Blender's Workbench engine, which needs OpenGL. On
+a Linux machine without a GPU, install Mesa's software drivers first (Ubuntu:
+`sudo apt-get install libegl1 libegl-mesa0 libgl1-mesa-dri libgbm1`).
+
 ## How the PS1 look works
 
 Scenes render at a PS1-like 216×384 and are scaled ×5 with hard pixels to
@@ -83,6 +94,21 @@ table.
 Settings in a scene's `SETTINGS` can turn effects off or change them:
 `jitter`, `affine`, `dither`, `color_bits`, `jitter_px`, `resolution`,
 `upscale`, `fps`, `seconds`.
+
+## How the motion graphics work
+
+`motionkit` renders with Blender's Workbench engine: flat colours with
+anti-aliased edges (8 samples), about a second per 1080×1920 frame on four CPU
+cores. The screen is a 9 × 16 unit plane (120 pixels per unit) seen by a
+perspective camera, so flat layouts line up exactly while things such as the
+trading card can still spin in 3D. Each frame, the video's `on_frame` sets
+every node's position, scale, rotation, opacity and colour from the time, so
+any frame can be rendered on its own. Text uses real fonts and is measured to
+fit; pictures are drawn with numpy. ffmpeg adds a light film grain
+(`video_filter` in `SETTINGS`).
+
+`SETTINGS` for these videos: `kit="motionkit"`, `resolution`, `fps`,
+`seconds`, `antialias`, `upscale=1`, `video_filter`, `crf`.
 
 ## Cost
 
