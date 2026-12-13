@@ -105,39 +105,49 @@ class Footwork:
     """Feet that stay planted between steps.
 
     root_at(t) gives the character's floor frame at time t. Each step is
-    (side, start, end, lift, follow): the foot lifts at start and lands at end
-    under the root of that moment. follow=True keeps the foot glued to the
-    moving root during the step (pivots, jumps) instead of arcing.
+    (side, start, end, lift, follow, offset): the foot lifts at start and lands
+    at end under the root of that moment, moved by offset (x, y, z) in the
+    root's frame: (0, -0.2, 0) is a step forward, since figures face -Y.
+    follow=True keeps the foot glued to the moving root during the step
+    (spins, jumps) instead of arcing. With pivot=True a planted foot turns on
+    the spot as the body turns, as dancers do on the balls of their feet.
     """
 
-    def __init__(self, root_at, stance, steps=()):
+    def __init__(self, root_at, stance, steps=(), pivot=False):
         self.root_at = root_at
         self.stance = stance            # side -> local foot matrix under the root
+        self.pivot = pivot
         self.steps = {"L": [], "R": []}
         for s in steps:
             self.add(*s)
 
-    def add(self, side, start, end, lift=0.06, follow=False):
-        self.steps[side].append((start, end, lift, follow))
-        self.steps[side].sort()
+    def add(self, side, start, end, lift=0.06, follow=False, offset=(0, 0, 0)):
+        self.steps[side].append((start, end, lift, follow, Vector(offset)))
+        self.steps[side].sort(key=lambda s: s[0])
+
+    def _planted(self, m, side, t):
+        if not self.pivot:
+            return m
+        out = (self.root_at(t) @ self.stance[side]).to_3x3().to_4x4()
+        out.translation = m.translation
+        return out
 
     def foot(self, side, t):
-        local = self.stance[side]
-        planted_at = None
-        for start, end, lift, follow in self.steps[side]:
+        planted = self.root_at(0.0) @ self.stance[side]
+        for start, end, lift, follow, offset in self.steps[side]:
             if t < start:
                 break
+            land = Matrix.Translation(offset) @ self.stance[side]
             if t <= end:
                 u = (t - start) / max(end - start, 1e-6)
-                a = self.root_at(planted_at if planted_at is not None else 0.0) @ local
+                base = self._planted(planted, side, start)
                 if follow:   # ease off the planted spot, then ride along with the root
-                    m = blend(a, self.root_at(t) @ local, smooth(u / 0.3))
+                    m = blend(base, self.root_at(t) @ land, smooth(u / 0.3))
                 else:
-                    m = blend(a, self.root_at(end) @ local, smooth(u))
-                m = Matrix.Translation((0, 0, lift * math.sin(math.pi * u))) @ m
-                return m
-            planted_at = end
-        return self.root_at(planted_at if planted_at is not None else 0.0) @ local
+                    m = blend(base, self.root_at(end) @ land, smooth(u))
+                return Matrix.Translation((0, 0, lift * math.sin(math.pi * u))) @ m
+            planted = self.root_at(end) @ land
+        return self._planted(planted, side, t)
 
     def feet(self, t):
         return {"L": self.foot("L", t), "R": self.foot("R", t)}

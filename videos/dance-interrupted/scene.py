@@ -1,12 +1,14 @@
-"""Dance Interrupted: a couple dances on the sunset stage until a blonde woman
-leaps up and slaps the man. PS1 style.
+"""Dance Interrupted: a couple dances salsa on the sunset stage until a blonde
+woman leaps up and slaps the man. PS1 style.
 
 Same stage, sunset and funk groove as Bass Player (its scene builds the world
 here; its bassist is removed). A tall dark-haired man and a black-haired woman
-in a yellow dress dance in a closed hold, she twirls under his arm, and they
-sway on. At eight seconds a blonde woman runs in, jumps up onto the stage and
-slaps him. He reels and holds his cheek, his partner covers her mouth, and the
-blonde puts her hands on her hips.
+in a yellow dress dance salsa "on 1" along a slot, counting eighth notes of the
+groove (one 8-count per bar): a basic in closed hold with Cuban hip motion, a
+cross-body lead that swaps their places, a basic and a right turn under his
+arm, then another basic. On count 4 of the fourth 8-count a blonde woman lands
+on the stage after a running jump and slaps him. He reels and holds his cheek,
+his partner covers her mouth, and the blonde puts her hands on her hips.
 
 The timeline (music.TIMES) is shared with music.py, which adds the jump,
 landing and slap sounds to the groove.
@@ -40,7 +42,6 @@ SETTINGS.update(title="Dance Interrupted")
 PH = stage.PH
 BEAT = 60 / music.BPM
 T = music.TIMES
-CENTER = Vector((-0.05, 0.05, PH))
 
 
 # ----------------------------------------------------------------- helpers
@@ -72,18 +73,15 @@ def ease_in_out(t, t0, t1):
 
 
 # ------------------------------------------------------------- the couple
-def phi(t):
-    """Direction from the man to the woman; the couple turns slowly as they dance."""
-    return -1.2 + 1.2 * smooth(t / 7.6)
+# Salsa counts are eighth notes of the groove: one 8-count per bar. Steps fall
+# on 1 2 3 and 5 6 7; 4 and 8 are pauses. The couple dances along a slot on
+# the X axis, 0.4 m apart. Before the cross-body lead the man is at the +X end facing -X;
+# after it they have swapped ends and he faces +X, as the slap needs.
+COUNT = BEAT / 2
 
 
-def half_gap(t):
-    return 0.24 + 0.12 * (ease_in_out(t, 3.75, 4.1) - ease_in_out(t, 5.3, 5.6))
-
-
-def couple_axis(t):
-    a = phi(t)
-    return Vector((math.cos(a), math.sin(a), 0))
+def count(bar, n):
+    return bar * 8 * COUNT + (n - 1) * COUNT
 
 
 def dancing(t):
@@ -91,10 +89,11 @@ def dancing(t):
 
 
 def spin(t):
-    return smooth((t - 4.15) / 1.2)
+    """Her right turn under his arm, in the second half of the third 8-count."""
+    return smooth((t - 6.15) / 0.75)
 
 
-MAN_SPOT = CENTER - couple_axis(T["land"]) * 0.24
+MAN_SPOT = Vector((-0.29, 0.05, PH))
 TO_BLONDE = Vector((-0.42, -0.9, 0)).normalized()
 LANDING = MAN_SPOT + TO_BLONDE * 0.52
 SLAP_SPOT = MAN_SPOT + TO_BLONDE * 0.4
@@ -103,13 +102,14 @@ TAKEOFF = Vector((-1.45, -1.05, 0.0))
 
 
 def man_pos(t):
-    if t < T["land"]:
-        return CENTER - couple_axis(t) * half_gap(t)
+    if t < T["land"]:      # out of the slot and back during the cross-body lead
+        return MAN_SPOT + Vector((0, 0.18 * (ease_in_out(t, 2.98, 3.17) - ease_in_out(t, 3.85, 4.42)), 0))
     return MAN_SPOT - TO_BLONDE * (0.24 * ease_in_out(t, T["slap"] + 0.03, T["slap"] + 0.35))
 
 
 def man_yaw(t):
-    return (phi(t) + math.pi / 2 - 1.05 * ease_in_out(t, T["land"] + 0.02, T["land"] + 0.22)
+    lead = math.pi / 2 * (ease_in_out(t, 2.98, 3.17) + ease_in_out(t, 3.61, 4.415))
+    return (-math.pi / 2 + lead - 1.05 * ease_in_out(t, T["land"] + 0.02, T["land"] + 0.22)
             - 0.2 * ease_in_out(t, T["slap"], T["slap"] + 0.3))
 
 
@@ -118,17 +118,66 @@ def man_root(t):
 
 
 def woman_pos(t):
-    p = CENTER + couple_axis(t) * half_gap(t)
-    return p + Vector((0.12, 0.06, 0)) * ease_in_out(t, T["slap"] + 0.08, T["slap"] + 0.4)
+    x = keyed(t, [(3.0, -0.69), (3.14, -0.56), (3.61, -0.56), (3.79, -0.3), (4.1, -0.06), (4.42, 0.11)])
+    y = keyed(t, [(3.0, 0.05), (3.79, -0.08), (4.1, -0.05), (4.42, 0.05)])
+    return Vector((x, y, PH)) + Vector((0.12, 0.06, 0)) * ease_in_out(t, T["slap"] + 0.08, T["slap"] + 0.4)
 
 
 def woman_yaw(t):
-    return (phi(t) - math.pi / 2 + 2 * math.pi * spin(t)
+    return (math.pi / 2 + math.pi * ease_in_out(t, 3.7, 4.3) - 2 * math.pi * spin(t)
             + 0.5 * ease_in_out(t, T["slap"] + 0.05, T["slap"] + 0.4))
 
 
 def woman_root(t):
     return placed(woman_pos(t), woman_yaw(t))
+
+
+def look(yaw, pos, target, limit):
+    """Head turn (relative to the body) toward target, clamped."""
+    a = facing(target - pos) - yaw
+    a = (a + math.pi) % (2 * math.pi) - math.pi
+    return max(-limit, min(limit, a))
+
+
+# The routine: (8-count, count, foot, offset). Offsets are in the dancer's own
+# frame at base height (figures face -Y: (0, -0.18) is a step forward);
+# None is a travelling step that lands where the body is heading.
+LEAD_BASIC = {1: ("L", (0, -0.18)), 2: ("R", (0, 0)), 3: ("L", (0, 0)),
+              5: ("R", (0, 0.18)), 6: ("L", (0, 0)), 7: ("R", (0, 0))}
+FOLLOW_BASIC = {1: ("R", (0, 0.18)), 2: ("L", (0, 0)), 3: ("R", (0, 0)),
+                5: ("L", (0, -0.18)), 6: ("R", (0, 0)), 7: ("L", (0, 0))}
+SIX = (1, 2, 3, 5, 6, 7)
+ROUTINE = {
+    "man": ([(0, n, *LEAD_BASIC[n]) for n in SIX]                                   # basic
+            + [(1, 1, "L", (0, -0.18)), (1, 2, "R", (0, 0)), (1, 3, "L", None),     # cross-body lead
+               (1, 5, "R", None), (1, 6, "L", None), (1, 7, "R", None)]
+            + [(2, n, *LEAD_BASIC[n]) for n in SIX]                                 # basic, her turn
+            + [(3, n, *LEAD_BASIC[n]) for n in (1, 2, 3)]),                         # basic...
+    "woman": ([(0, n, *FOLLOW_BASIC[n]) for n in SIX]
+              + [(1, 1, "R", (0, 0.18)), (1, 2, "L", (0, 0)), (1, 3, "R", None),
+                 (1, 5, "L", None), (1, 6, "R", None), (1, 7, "L", None)]
+              + [(2, n, *FOLLOW_BASIC[n]) for n in (1, 2, 3)]                       # then the spin
+              + [(3, n, *FOLLOW_BASIC[n]) for n in (1, 2, 3)]),
+}
+
+
+def dance_steps(feet, root, k, routine):
+    """Add the routine to a Footwork; return hip keys (time, (weight side, forward)) for Cuban motion."""
+    keys = [(0.0, Vector((0, 0, 0)))]
+    for bar, n, side, offset in routine:
+        tc = count(bar, n)
+        start, end = tc - 0.13, tc + 0.03
+        if offset is None:             # travelling: a longer swing
+            start = tc - 0.22
+            local = (root(end).inverted() @ root(end + 0.15)).translation
+            local.z = 0
+            fwd = 0.0
+        else:
+            local = Vector((offset[0], offset[1], 0)) * k
+            fwd = offset[1]
+        feet.add(side, start, end, 0.035, offset=local)
+        keys += [(start, keys[-1][1]), (end, Vector((1 if side == "L" else -1, fwd, 0)))]
+    return keys
 
 
 # ------------------------------------------------------------ the blonde
@@ -174,18 +223,14 @@ def build(kit):
 
     kit.cast = {"man": man, "woman": woman, "blonde": blonde}
 
-    # Footwork: dancers step in place on the beat until the blonde lands.
-    man_feet = Footwork(man_root, man.stance(0.14, 0.12))
-    woman_feet = Footwork(woman_root, woman.stance(0.11, 0.1))
-    i = 0
-    while i * BEAT + 0.25 < T["land"]:
-        tb = i * BEAT
-        man_feet.add("L" if i % 2 == 0 else "R", tb, tb + 0.25, 0.05)
-        if not 4.0 < tb < 5.45:
-            woman_feet.add("R" if i % 2 == 0 else "L", tb, tb + 0.25, 0.045)
-        i += 1
-    for side in ("L", "R"):                                   # the twirl: pivot in place
-        woman_feet.add(side, 4.1, 5.4, 0.0, follow=True)
+    # Footwork: the salsa routine until the blonde lands.
+    man_feet = Footwork(man_root, man.stance(0.11, 0.12), pivot=True)
+    woman_feet = Footwork(woman_root, woman.stance(0.08, 0.1), pivot=True)
+    kit.hips = {"man": dance_steps(man_feet, man_root, man.k, ROUTINE["man"]),
+                "woman": dance_steps(woman_feet, woman_root, woman.k, ROUTINE["woman"])}
+    woman_feet.add("R", 6.12, 6.92, 0.0, follow=True, offset=(0.08 * woman.k, 0, 0))   # her right turn,
+    woman_feet.add("L", 6.12, 6.45, 0.04, follow=True)                                  # spinning on the
+    woman_feet.add("L", 6.47, 6.92, 0.03, follow=True)                                  # ball of her right foot
     man_feet.add("R", T["land"] + 0.03, T["land"] + 0.17, 0.05)   # turn toward her
     man_feet.add("L", T["land"] + 0.1, T["land"] + 0.24, 0.05)
     man_feet.add("L", T["slap"] + 0.04, T["slap"] + 0.2, 0.06)     # stagger back
@@ -206,39 +251,46 @@ def build(kit):
 # -------------------------------------------------------------- posing
 def poses(kit, t):
     man, woman, blonde = (kit.cast[n] for n in ("man", "woman", "blonde"))
-    ph = t / BEAT
     d = dancing(t)
-    dip = (0.5 + 0.5 * math.cos(2 * math.pi * ph)) ** 2 * d
-    sway = math.sin(math.pi * ph) * d
     ts = T["slap"]
     hit = 0.0 if t < ts else (1 - math.exp(-(t - ts) / 0.03))
     recover = ease_in_out(t, ts + 0.25, ts + 0.9)
+    land = ease_in_out(t, T["land"], T["land"] + 0.2)
+
+    # Cuban motion: hips settle out over whichever foot has the weight
+    twirling = ease_in_out(t, 6.0, 6.2) - ease_in_out(t, 6.85, 7.05)
+    mw = keyed(t, kit.hips["man"]) * d
+    ww = keyed(t, kit.hips["woman"]) * (d * (1 - twirling))
 
     # --- bodies first (hands depend on where the others are) ---
     man_p = Pose(
         man_root(t), kit.feet["man"].feet(t),
-        hip_drop=0.03 + 0.035 * dip + 0.04 * hit * (1 - recover),
-        hips_rot=(0, 0.04 * sway, 0.05 * sway),
-        spine=(0.06 + 0.03 * dip + 0.08 * ease_in_out(t, T["land"], T["land"] + 0.2) - 0.1 * hit,
-               -0.04 * sway + 0.1 * hit * (1 - recover),
-               -0.4 * ease_in_out(t, T["land"], T["land"] + 0.2) - 0.25 * hit + 0.15 * recover),
-        head=(0.16 + 0.06 * math.cos(2 * math.pi * ph - 0.9) * d + 0.12 * ease_in_out(t, T["land"], T["land"] + 0.2)
-              - 0.15 * hit,
+        hip_drop=0.03 + 0.025 * d + 0.04 * hit * (1 - recover),
+        hip_shift=(0.035 * mw.x, 0.45 * mw.y, 0),
+        hips_rot=(0, -0.08 * mw.x, 0.1 * mw.x),
+        spine=(0.06 + 0.05 * d + 0.08 * land - 0.1 * hit,
+               0.06 * mw.x + 0.1 * hit * (1 - recover),
+               -0.08 * mw.x - 0.4 * land - 0.25 * hit + 0.15 * recover),
+        head=(0.16 + 0.12 * land - 0.15 * hit,
               0.25 * hit * (1 - recover),
-              0.08 * math.sin(math.pi * ph * 0.5) * d - 0.55 * ease_in_out(t, T["land"], T["land"] + 0.18)
-              - 0.75 * hit + 0.4 * recover),
+              look(man_yaw(t), man_pos(t), woman_pos(t), 0.6) * d
+              - 0.55 * ease_in_out(t, T["land"], T["land"] + 0.18) - 0.75 * hit + 0.4 * recover),
         mouth=0.5 * hit,
     )
     twirl = spin(t)
-    flare = math.sin(math.pi * twirl) if 4.15 < t < 5.35 else 0.0
+    turning = 6.15 < t < 6.9
+    u = (t - 6.15) / 0.75
+    spot = max(-1.1, min(1.1, 2 * math.pi * (smooth(u) - smooth((u - 0.55) / 0.3)))) if turning else 0.0
     woman_p = Pose(
         woman_root(t), kit.feet["woman"].feet(t),
-        hip_drop=0.02 + 0.03 * dip,
-        hips_rot=(0, -0.05 * sway, -0.06 * sway),
-        spine=(-0.03 - 0.06 * hit, 0.05 * sway, 0.0),
-        head=(-0.14 * d - 0.12 * hit, -0.05 * sway,
-              0.4 * ease_in_out(t, T["land"], T["land"] + 0.2) - 0.25 * recover),
-        skirt_flare=flare + 0.12 * abs(sway),
+        hip_drop=0.02 + 0.035 * d + 0.03 * (ease_in_out(t, 3.0, 3.3) - ease_in_out(t, 4.3, 4.6)),
+        hip_shift=(0.045 * ww.x, 0.45 * ww.y, 0),
+        hips_rot=(0, -0.12 * ww.x, 0.16 * ww.x),
+        spine=(-0.03 - 0.06 * hit, 0.09 * ww.x, -0.12 * ww.x),
+        head=(-0.14 * d - 0.12 * hit, -0.05 * ww.x,
+              look(woman_yaw(t), woman_pos(t), man_pos(t), 0.6) * d * (1 - twirling) + spot
+              + 0.4 * land - 0.25 * recover),
+        skirt_flare=(math.sin(math.pi * twirl) if turning else 0.0) + 0.1 * abs(ww.x),
         mouth=hit,
     )
     windup = ease_in_out(t, T["land"] + 0.1, ts - 0.06)
@@ -264,39 +316,52 @@ def poses(kit, t):
     m3, w3, b3 = m_torso.to_3x3(), w_torso.to_3x3(), b_torso.to_3x3()
 
     # --- hands ---
-    ax = couple_axis(t)
-    left_of_man = Vector((-ax.y, ax.x, 0))
-    side_hold = CENTER + left_of_man * 0.32 + Vector((0, 0, 1.3))    # joined hands, out to the side
-    above_her = woman_pos(t) + Vector((0, 0, 1.92))                    # raised for the twirl
-    held = keyed(t, [(3.85, side_hold), (4.15, above_her), (5.3, above_her), (5.6, side_hold)])
-
     def relaxed(fig, torso, side):
         sx = 1 if side == "L" else -1
         return fig.shoulder(torso, side) + torso.to_3x3() @ (Vector((sx * 0.07, -0.03, -0.55)) * fig.k)
 
-    hold = 1 - ease_in_out(t, T["land"] + 0.02, T["land"] + 0.25)
-    closed = 1 - (ease_in_out(t, 3.75, 3.95) - ease_in_out(t, 5.4, 5.6))
-    her_back = w_torso @ (Vector((0.09, 0.12, 0.27)) * woman.k)
+    # His left hand holds her right: out to the side in closed hold, low as he
+    # leads her across, raised above her head for her turn.
+    low = ease_in_out(t, 2.85, 3.35) - ease_in_out(t, 4.2, 4.6)
+    lift = ease_in_out(t, 5.75, 6.12) - ease_in_out(t, 6.85, 7.15)
+    m_left = m3 @ Vector((1, 0, 0))
+    m_left.z = 0
+    m_left.normalize()
+    joined = ((man.shoulder(m_torso, "L") + woman.shoulder(w_torso, "R")) / 2
+              + Vector((0, 0, -0.1 - 0.2 * low)) + m_left * (0.22 * (1 - low)))
+    to_man = man_pos(t) - woman_pos(t)
+    to_man.z = 0
+    above_her = woman_pos(t) + to_man.normalized() * 0.06 + Vector((0, 0, 1.64))
+    held = joined.lerp(above_her, lift)
+
+    # His right hand on her back, her left on his shoulder; both let go to style
+    # during the cross-body lead and the turn.
+    closed = (1 - ease_in_out(t, 3.5, 3.75) + ease_in_out(t, 4.45, 4.69)
+              - ease_in_out(t, 5.7, 5.95) + ease_in_out(t, 6.95, 7.19))
+    her_back = w_torso @ (Vector((0.17, 0.03, 0.3)) * woman.k)      # his hand wraps her shoulder blade
     his_shoulder = m_torso @ (Vector((-0.19, -0.03, 0.47)) * man.k)
+    his_styling = m_torso @ (Vector((-0.5, -0.12, 0.28)) * man.k)
+    her_styling = keyed(t, [(5.0, w_torso @ (Vector((0.6, -0.1, 0.55)) * woman.k)),     # arm out
+                            (5.3, w_torso @ (Vector((0.1, -0.25, 0.32)) * woman.k))])   # tucked to spin
+    hold = 1 - ease_in_out(t, T["land"] + 0.02, T["land"] + 0.25)
 
     m_cheek_hand = man.face_point(m_head, x=0.11, y=0.06, z=0.08)
     man_hands = {
         "L": keyed(t, [(T["land"], lambda: held), (T["land"] + 0.25, lambda: relaxed(man, m_torso, "L")),
                        (ts + 0.05, lambda: relaxed(man, m_torso, "L")), (ts + 0.3, lambda: m_cheek_hand)]),
-        "R": relaxed(man, m_torso, "R").lerp(her_back, closed * hold),
+        "R": relaxed(man, m_torso, "R").lerp(his_styling.lerp(her_back, closed), hold),
     }
     man_poles = {
         "L": man.shoulder(m_torso, "L") + m3 @ Vector((0.4, 0.1, -0.3)),
         "R": man.shoulder(m_torso, "R") + m3 @ Vector((-0.4, 0.0, -0.25)),
     }
 
-    her_free = w_torso @ (Vector((0.5, -0.05, 0.2)) * woman.k)       # arm out during the twirl
     mouth_l = woman.face_point(w_head, x=0.035, y=-0.05, z=0.05)
     mouth_r = woman.face_point(w_head, x=-0.035, y=-0.05, z=0.05)
     woman_hands = {
         "R": keyed(t, [(T["land"], lambda: held), (ts + 0.05, lambda: relaxed(woman, w_torso, "R")),
                        (ts + 0.3, lambda: mouth_r)]),
-        "L": keyed(t, [(T["land"], lambda: his_shoulder.lerp(her_free, 1 - closed)),
+        "L": keyed(t, [(T["land"], lambda: her_styling.lerp(his_shoulder, closed)),
                        (ts + 0.05, lambda: relaxed(woman, w_torso, "L")), (ts + 0.3, lambda: mouth_l)]),
     }
     woman_poles = {
@@ -343,9 +408,9 @@ def camera(kit, t):
     ts = T["slap"]
     angle = -math.pi / 2 - 0.45 + 0.57 * smooth(t / 8.3)
     radius = 3.4 - 0.55 * ease_in_out(t, ts + 0.1, 10.0)
-    start_target = Vector((CENTER.x, CENTER.y, PH + 1.08))
+    couple = Vector((-0.49, 0.05, PH + 1.08)).lerp(Vector((-0.09, 0.05, PH + 1.08)), ease_in_out(t, 2.9, 4.7))
     end_target = Vector((-0.25, -0.12, PH + 1.15))
-    target = start_target.lerp(end_target, ease_in_out(t, 7.4, 8.4))
+    target = couple.lerp(end_target, ease_in_out(t, 7.4, 8.4))
     pos = Vector((radius * math.cos(angle), radius * math.sin(angle), 1.62))
     if t > ts:
         k = math.exp(-(t - ts) / 0.12) * 0.03
