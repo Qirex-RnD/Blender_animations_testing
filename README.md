@@ -37,9 +37,11 @@ video folder name (or `all`), or leave it empty to render the newest video.
 | `videos/<name>/scene.py` | One video's scene: settings, `build(kit)`, and `on_frame(kit, frame, t)` for animation. |
 | `videos/<name>/music.py` | That video's soundtrack: `compose(synth, seconds)`. |
 | `ps1kit/kit.py` | The PS1 look: vertex lighting and fog, wobbly vertex snapping, warped textures, low resolution, 15-bit colour with dithering. |
+| `ps1kit/figure.py` | Low-poly people: rigid body parts posed with simple IK, and footwork that keeps feet planted. |
 | `ps1kit/synth.py` | A small numpy synthesiser: oscillators, envelopes, filters, echo, reverb. |
 | `tools/render_video.py` | Renders one video folder to `out/<name>/<name>.mp4`. |
 | `tools/pick_videos.py` | Decides which videos a push should render. |
+| `archive/<name>/` | Finished videos kept as self-contained snapshots (their own copy of the code), so new work can't break them. Not rendered by pushes. See each folder's README. |
 
 ### Which videos a push renders
 
