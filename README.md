@@ -48,6 +48,8 @@ video folder name (or `all`), or leave it empty to render the newest video.
 | `motionkit/fonts/` | Archivo Black and Poppins (SIL Open Font License, licences included). |
 | `tools/render_video.py` | Renders one video folder to `out/<name>/<name>.mp4`. |
 | `tools/pick_videos.py` | Decides which videos a push should render. |
+| `tools/text_ids.py` | Draws the text-ID sheets in `docs/text-ids/`. Changing it starts no render. |
+| `docs/text-ids/` | One sheet per motion-graphics video showing every piece of text with its ID (see below). |
 | `archive/<name>/` | Finished videos kept as self-contained snapshots (their own copy of the code), so new work can't break them. Not rendered by pushes. See each folder's README. |
 
 ### Which videos a push renders
@@ -55,8 +57,8 @@ video folder name (or `all`), or leave it empty to render the newest video.
 - A push that changes files in `videos/<name>/` renders those videos.
 - A push that changes only shared code (`ps1kit/`, `motionkit/`, `tools/`, the workflow)
   re-renders the most recently changed video.
-- A push that changes nothing above (for example, only this README) renders
-  nothing.
+- A push that changes nothing above (for example, only this README or
+  `docs/`) renders nothing. `tools/text_ids.py` doesn't count either.
 
 ## Rendering on a computer
 
@@ -109,6 +111,22 @@ fit; pictures are drawn with numpy. ffmpeg adds a light film grain
 
 `SETTINGS` for these videos: `kit="motionkit"`, `resolution`, `fps`,
 `seconds`, `antialias`, `upscale=1`, `video_filter`, `crf`.
+
+### Text IDs
+
+Every piece of text in a motion-graphics video has a short ID, so you can point
+at it when asking for a change: the card number, a letter, and a row number in
+lists. `5E` is card 5, letter E; `4C3` is the third row of `4C`. The sheet in
+[`docs/text-ids/wrapped-2026.md`](docs/text-ids/wrapped-2026.md) shows a still of
+each card with every ID on it, plus a table of the IDs and their words.
+
+The IDs live in the scene code (`ident="5E"` on each text) and the sheet is drawn
+from them, so they can't drift apart. After changing any text, redraw the sheet
+(needs Pillow, `pip install pillow`):
+
+```bash
+blender -b --factory-startup --python-exit-code 1 -P tools/text_ids.py -- videos/wrapped-2026
+```
 
 ## Cost
 

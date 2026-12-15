@@ -79,18 +79,27 @@ AUDIO = music.analyse(synth, music.END, FPS)
 
 
 # ------------------------------------------------------------ small helpers
-def text(kit, body, size, fill, font="bold", x=0.0, y=0.0, parent=None, layer=2, align="LEFT", fit=None):
+def tag(node, ident):
+    """Give a text object its ID ("5E", "4C3"), as listed in docs/text-ids/wrapped-2026.md."""
+    if ident:
+        node.obj["text_id"] = ident
+
+
+def text(kit, body, size, fill, font="bold", x=0.0, y=0.0, parent=None, layer=2, align="LEFT", fit=None,
+         ident=None):
     n = kit.text(body, size, fill, font=font, align=align, x=x, y=y, parent=parent, layer=layer)
+    tag(n, ident)
     if fit:
         kit.fit(n, fit)
     n.bx, n.by = x, y
     return n
 
 
-def centered(kit, body, size, fill, font="display", x=0.0, y=0.0, parent=None, layer=2, fit=None):
+def centered(kit, body, size, fill, font="display", x=0.0, y=0.0, parent=None, layer=2, fit=None, ident=None):
     """Text in a group centred on (x, y), so it scales and turns about its middle."""
     g = kit.group(x, y, layer=layer, parent=parent)
     n = kit.text(body, size, fill, font=font, align="CENTER", parent=g, layer=0)
+    tag(n, ident)
     if fit:
         kit.fit(n, fit)
     _, y0, _, y1 = kit.bounds(n)
@@ -99,10 +108,10 @@ def centered(kit, body, size, fill, font="display", x=0.0, y=0.0, parent=None, l
     return g
 
 
-def pill(kit, body, w, h, fill, ink, size, x, y, parent, layer=4, font="bold"):
+def pill(kit, body, w, h, fill, ink, size, x, y, parent, layer=4, font="bold", ident=None):
     g = kit.group(x, y, layer=layer, parent=parent)
     kit.rect(w, h, fill, radius=h / 2, parent=g, layer=0)
-    centered(kit, body, size, ink, font, parent=g, layer=1)
+    centered(kit, body, size, ink, font, parent=g, layer=1, ident=ident)
     g.bx, g.by = x, y
     return g
 
@@ -243,13 +252,14 @@ class Card:
 
 def build_intro(kit, c):
     p = c.root
-    lines = Contours(kit, 2.6, -4.9, 10, 0.5, 0.48, 0.05, LIME, p, seed=1)
-    star = kit.star(12, 1.5, 1.1, ORANGE, parent=p, layer=2, x=3.5, y=5.4)
+    lines = Contours(kit, 3.4, -6.0, 10, 0.5, 0.48, 0.05, LIME, p, seed=1)
+    star = kit.star(12, 1.3, 0.95, ORANGE, parent=p, layer=2, x=3.6, y=5.6)
     blob = kit.circle(2.5, PINK, parent=p, layer=2, x=-3.6, y=-6.7)
-    your = text(kit, "YOUR", 1.3, CREAM, "display", -4.0, 3.3, p, 4)
-    year = centered(kit, "2026", 3.0, LIME, "display", 0.0, 1.35, p, 4, fit=8.0)
-    wrapped = centered(kit, "WRAPPED", 1.6, PINK, "display", 0.0, -0.75, p, 5, fit=8.0)
-    sub = text(kit, "Your year in music is ready.", 0.44, CREAM, "semibold", -4.0, -2.25, p, 4)
+    your = text(kit, "VitaminSounds", 1.3, CREAM, "display", -4.0, 3.3, p, 4, fit=8.0, ident="1A")
+    year = centered(kit, "2026", 3.0, LIME, "display", 0.0, 1.35, p, 4, fit=8.0, ident="1B")
+    wrapped = centered(kit, "WRAPPED", 1.6, PINK, "display", 0.0, -0.75, p, 5, fit=8.0, ident="1C")
+    sub = text(kit, "your year in VitaminSounds is ready", 0.44, CREAM, "semibold", -4.0, -2.25, p, 4,
+               ident="1D")
     sparks = [sparkle(kit, -3.4, 5.6, 0.35, LIME, p), sparkle(kit, 1.6, -3.4, 0.25, CREAM, p)]
     drop = music.TIMES["drop"]
 
@@ -279,11 +289,12 @@ def build_minutes(kit, c):
     th = np.linspace(0, 2 * np.pi, 120, endpoint=False)
     circ = np.column_stack([np.cos(th), np.sin(th)])
     waves = [kit.line(circ, 0.07, "#ff7cc0", closed=True, parent=p, layer=1) for _ in range(9)]
-    head = centered(kit, "This year you listened to", 0.5, INK, "semibold", 0.0, 4.35, p, 4)
-    counter = centered(kit, f"{MINUTES:,}", 3.0, INK, "display", 0.0, 1.0, p, 5, fit=8.2)
-    unit = centered(kit, "minutes", 0.95, INK, "bold", 0.0, -1.25, p, 5)
-    badge = pill(kit, "Top 3% of listeners", 5.9, 1.0, LIME, INK, 0.46, 0.0, -3.25, p, 6)
-    days = centered(kit, "That's 36 days of nonstop music.", 0.42, INK, "semibold", 0.0, -5.0, p, 4, fit=8.0)
+    head = centered(kit, "This year you listened to", 0.5, INK, "semibold", 0.0, 4.35, p, 4, ident="2A")
+    counter = centered(kit, f"{MINUTES:,}", 3.0, INK, "display", 0.0, 1.0, p, 5, fit=8.2, ident="2B")
+    unit = centered(kit, "minutes", 0.95, INK, "bold", 0.0, -1.25, p, 5, ident="2C")
+    badge = pill(kit, "Top 3% of listeners", 5.9, 1.0, LIME, INK, 0.46, 0.0, -3.25, p, 6, ident="2D")
+    days = centered(kit, "That's 36 days of nonstop music.", 0.42, INK, "semibold", 0.0, -5.0, p, 4, fit=8.0,
+                    ident="2E")
     sparks = [sparkle(kit, -3.6, 3.05, 0.3, CREAM, p), sparkle(kit, 3.75, -0.4, 0.38, CREAM, p),
               sparkle(kit, -3.3, -1.95, 0.22, CREAM, p)]
     c0, c1 = music.TIMES["count"]
@@ -311,15 +322,15 @@ def build_minutes(kit, c):
 def build_genres(kit, c):
     p = c.root
     lines = Contours(kit, 3.6, -6.2, 9, 0.5, 0.5, 0.045, "#a6d41c", p, seed=4)
-    head = text(kit, "Your top genre was", 0.48, INK, "semibold", -4.0, 6.0, p, 4)
-    big = centered(kit, "FUNK", 3.0, INK, "display", 0.0, 3.75, p, 4, fit=8.0)
+    head = text(kit, "Your top genre was", 0.48, INK, "semibold", -4.0, 6.0, p, 4, ident="3A")
+    big = centered(kit, "FUNK", 3.0, INK, "display", 0.0, 3.75, p, 4, fit=8.0, ident="3B")
     rows = []
     top = GENRES[0][1]
     colours = [INK, PURPLE, PINK, BLUE, ORANGE]
     for i, (name, share) in enumerate(GENRES):
         y = 0.75 - i * 1.5
-        label = text(kit, f"{i + 1}   {name}", 0.42, INK, "bold", -4.0, y, p, 4)
-        pct = text(kit, f"{share}%", 0.4, INK, "semibold", 4.0, y, p, 4, align="RIGHT")
+        label = text(kit, f"{i + 1}   {name}", 0.42, INK, "bold", -4.0, y, p, 4, ident=f"3C{i + 1}")
+        pct = text(kit, f"{share}%", 0.4, INK, "semibold", 4.0, y, p, 4, align="RIGHT", ident=f"3D{i + 1}")
         track = kit.rect(8.0, 0.36, color(INK, 0.1), radius=0.18, parent=p, layer=2, x=0.0, y=y - 0.5)
         fill = bar(kit, 8.0 * share / top, 0.36, colours[i], -4.0, y - 0.5, p, 3)
         rows.append((label, pct, track, fill, share))
@@ -343,7 +354,7 @@ def build_genres(kit, c):
 
 def build_songs(kit, c):
     p = c.root
-    head = text(kit, "Your top songs", 1.0, CREAM, "display", -4.0, 5.6, p, 4, fit=7.4)
+    head = text(kit, "Your top songs", 1.0, CREAM, "display", -4.0, 5.6, p, 4, fit=7.4, ident="4A")
     star = kit.star(4, 0.6, 0.17, LIME, parent=p, layer=3, x=3.75, y=5.95)
     rows = []
     for i, (title, artist, kind) in enumerate(SONGS):
@@ -353,13 +364,14 @@ def build_songs(kit, c):
         if i == 0:
             hl = kit.group(-4.4, 0.0, layer=0, parent=g)
             kit.rect(8.8, 1.66, LIME, radius=0.3, parent=hl, x=4.4)
-        rank = text(kit, str(i + 1), 0.9, CREAM, "display", -4.05, -0.33, g, 2)
+        rank = text(kit, str(i + 1), 0.9, CREAM, "display", -4.05, -0.33, g, 2, ident=f"4B{i + 1}")
         img = kit.image(1.4, 1.4, cover(kind), radius=0.12, parent=g, x=-2.3, layer=2)
-        tt = text(kit, title, 0.46, CREAM, "bold", -1.35, 0.08, g, 2, fit=5.6)
-        aa = text(kit, artist, 0.34, GREY, "medium", -1.35, -0.48, g, 2, fit=5.6)
+        tt = text(kit, title, 0.46, CREAM, "bold", -1.35, 0.08, g, 2, fit=5.6, ident=f"4C{i + 1}")
+        aa = text(kit, artist, 0.34, GREY, "medium", -1.35, -0.48, g, 2, fit=5.6, ident=f"4D{i + 1}")
         rows.append((g, hl, rank, img, tt, aa))
-    call1 = text(kit, "You played Funky Platform", 0.42, CREAM, "semibold", -4.0, -6.05, p, 4)
-    call2 = text(kit, f"{TOP_PLAYS} times this year.", 0.62, LIME, "display", -4.0, -6.95, p, 4, fit=8.0)
+    call1 = text(kit, "You played Funky Platform", 0.42, CREAM, "semibold", -4.0, -6.05, p, 4, ident="4E")
+    call2 = text(kit, f"{TOP_PLAYS} times this year.", 0.62, LIME, "display", -4.0, -6.95, p, 4, fit=8.0,
+                 ident="4F")
     s0 = c.start
     t_hl = s0 + 3.0
 
@@ -385,7 +397,7 @@ def build_songs(kit, c):
 def build_artist(kit, c):
     p = c.root
     lines = Contours(kit, 0.0, -0.4, 13, 0.9, 0.62, 0.05, "#5a72ff", p, seed=7)
-    head = centered(kit, "Your top artist", 0.55, CREAM, "semibold", 0.0, 6.15, p, 4)
+    head = centered(kit, "Your top artist", 0.55, CREAM, "semibold", 0.0, 6.15, p, 4, ident="5A")
     card = kit.group(0.0, -0.45, parent=kit.plane(4.0, parent=p))      # room to spin in 3D
     # front: ink border, cream face
     kit.rect(6.4, 9.0, INK, radius=0.42, parent=card, layer=0)
@@ -397,24 +409,24 @@ def build_artist(kit, c):
     for k in range(6):
         kit.circle(0.12, CREAM, parent=card, layer=-2, x=2.3 * math.cos(k * math.pi / 3), y=2.3 * math.sin(k * math.pi / 3) * 1.5)
     # front contents
-    chip = pill(kit, "#1 ARTIST", 2.35, 0.6, INK, CREAM, 0.3, -1.7, 3.72, card, 2)
+    chip = pill(kit, "#1 ARTIST", 2.35, 0.6, INK, CREAM, 0.3, -1.7, 3.72, card, 2, ident="5B")
     kit.image(5.5, 4.0, mosaic(330, 240, ["#1b1046", "#4a22c4", "#ff4fa3", "#ff8a3d", "#ffd23f"], 3, 8, 6,
                                sun=(0.66, 0.66, 0.2, YELLOW)), radius=0.22, parent=card, y=1.2, layer=1.5)
-    centered(kit, "The Low-Poly Band", 0.7, INK, "display", 0.0, -1.35, card, 2, fit=5.5)
-    centered(kit, "LEGENDARY CARD", 0.28, ORANGE, "display", 0.0, -1.95, card, 2)
+    centered(kit, "The Low-Poly Band", 0.7, INK, "display", 0.0, -1.35, card, 2, fit=5.5, ident="5D")
+    centered(kit, "LEGENDARY CARD", 0.28, ORANGE, "display", 0.0, -1.95, card, 2, ident="5E")
     kit.rect(5.5, 0.03, color(INK, 0.25), parent=card, y=-2.32, layer=1.5)
     for k, (label, value) in enumerate((("Minutes listened", "9,312"), ("Songs played", "214"),
                                         ("Streak", "41 days"))):
         y = -2.88 - k * 0.57
-        text(kit, label, 0.32, "#5a5860", "medium", -2.75, y, card, 2)
-        text(kit, value, 0.42, INK, "bold", 2.75, y, card, 2, align="RIGHT")
+        text(kit, label, 0.32, "#5a5860", "medium", -2.75, y, card, 2, ident=f"5F{k + 1}")
+        text(kit, value, 0.42, INK, "bold", 2.75, y, card, 2, align="RIGHT", ident=f"5G{k + 1}")
     stamp = kit.group(2.45, 3.9, layer=4, parent=card)
     kit.circle(1.0, LIME, parent=stamp, layer=0)
     kit.ring(0.86, 0.04, INK, parent=stamp, layer=0.5)
-    centered(kit, "TOP", 0.34, INK, "display", 0.0, 0.25, stamp, 1)
-    centered(kit, "0.5%", 0.5, INK, "display", 0.0, -0.22, stamp, 1)
+    centered(kit, "TOP", 0.34, INK, "display", 0.0, 0.25, stamp, 1, ident="5C")
+    centered(kit, "0.5%", 0.5, INK, "display", 0.0, -0.22, stamp, 1, ident="5C")
     foot = centered(kit, "You're in the top 0.5% of their listeners.", 0.4, CREAM, "semibold",
-                    0.0, -6.75, p, 4, fit=8.0)
+                    0.0, -6.75, p, 4, fit=8.0, ident="5H")
     sparks = [sparkle(kit, -3.7, 4.4, 0.34, CREAM, p, 12), sparkle(kit, 3.8, -4.9, 0.4, LIME, p, 12),
               sparkle(kit, -3.9, -3.6, 0.22, CREAM, p, 12)]
     s0 = music.TIMES["artist"]
@@ -443,11 +455,11 @@ def build_artist(kit, c):
 def build_age(kit, c):
     p = c.root
     lines = Contours(kit, -3.3, 4.6, 10, 0.5, 0.5, 0.05, "#ff8d5a", p, seed=9)
-    head = centered(kit, "Your listening age is", 0.55, INK, "semibold", 0.0, 5.3, p, 4)
-    num = centered(kit, str(AGE), 4.6, INK, "display", 0.0, 1.45, p, 5, fit=6.4)
-    l1 = text(kit, "Thanks to all that", 0.6, INK, "bold", -4.0, -2.3, p, 4)
-    l2 = text(kit, "'70s funk.", 0.6, INK, "bold", -4.0, -3.1, p, 4)
-    l3 = text(kit, "Born in 1962, at heart.", 0.38, color(INK, 0.75), "medium", -4.0, -4.05, p, 4)
+    head = centered(kit, "Your listening age is", 0.55, INK, "semibold", 0.0, 5.3, p, 4, ident="6A")
+    num = centered(kit, str(AGE), 4.6, INK, "display", 0.0, 1.45, p, 5, fit=6.4, ident="6B")
+    l1 = text(kit, "Thanks to all that", 0.6, INK, "bold", -4.0, -2.3, p, 4, ident="6C")
+    l2 = text(kit, "'70s funk.", 0.6, INK, "bold", -4.0, -3.1, p, 4, ident="6D")
+    l3 = text(kit, "Born in 1962, at heart.", 0.38, color(INK, 0.75), "medium", -4.0, -4.05, p, 4, ident="6E")
     vinyl = kit.group(2.9, -5.6, layer=3, parent=p)
     vinyl.bx, vinyl.by = vinyl.x, vinyl.y
     kit.circle(2.3, INK, parent=vinyl, layer=0, segments=96)
@@ -485,19 +497,22 @@ def build_summary(kit, c):
     artwork = kit.group(0.0, 4.6, layer=3, parent=p)
     kit.image(8.2, 4.1, mosaic(492, 246, [PURPLE, PINK, ORANGE, YELLOW, LIME], 5, 10, 5,
                                sun=(0.78, 0.62, 0.26, CREAM)), radius=0.35, parent=artwork)
-    tag = text(kit, "2026", 1.25, CREAM, "display", -3.75, 2.85, p, 4)
+    tag = text(kit, "2026", 1.25, CREAM, "display", -3.75, 2.85, p, 4, ident="7A")
     cols = []
-    for x, label, items in ((-4.0, "Top Artists", ARTISTS), (0.35, "Top Songs", [s[0] for s in SONGS])):
-        cols.append(text(kit, label, 0.36, LIME, "bold", x, 1.8, p, 4))
+    for x, label, items, ids in ((-4.0, "Top Artists", ARTISTS, "7B 7C"),
+                                 (0.35, "Top Songs", [s[0] for s in SONGS], "7D 7E")):
+        head_id, row_id = ids.split()
+        cols.append(text(kit, label, 0.36, LIME, "bold", x, 1.8, p, 4, ident=head_id))
         for k, item in enumerate(items):
-            cols.append(text(kit, f"{k + 1}  {item}", 0.34, CREAM, "semibold", x, 1.18 - k * 0.55, p, 4, fit=4.1))
-    stats = [text(kit, "Minutes Listened", 0.34, LIME, "bold", -4.0, -1.95, p, 4),
-             text(kit, f"{MINUTES:,}", 0.95, CREAM, "display", -4.0, -3.05, p, 4),
-             text(kit, "Top Genre", 0.34, LIME, "bold", 0.35, -1.95, p, 4),
-             text(kit, "Funk", 0.95, CREAM, "display", 0.35, -3.05, p, 4)]
+            cols.append(text(kit, f"{k + 1}  {item}", 0.34, CREAM, "semibold", x, 1.18 - k * 0.55, p, 4, fit=4.1,
+                             ident=f"{row_id}{k + 1}"))
+    stats = [text(kit, "Minutes Listened", 0.34, LIME, "bold", -4.0, -1.95, p, 4, ident="7F"),
+             text(kit, f"{MINUTES:,}", 0.95, CREAM, "display", -4.0, -3.05, p, 4, ident="7G"),
+             text(kit, "Top Genre", 0.34, LIME, "bold", 0.35, -1.95, p, 4, ident="7H"),
+             text(kit, "Funk", 0.95, CREAM, "display", 0.35, -3.05, p, 4, ident="7I")]
     rule = kit.rect(8.0, 0.03, color(CREAM, 0.3), parent=p, y=-3.95, layer=3)
-    bye = centered(kit, "See you in 2027.", 0.7, CREAM, "display", 0.0, -5.1, p, 4)
-    thanks = centered(kit, "Thanks for listening.", 0.38, color(CREAM, 0.75), "medium", 0.0, -5.95, p, 4)
+    bye = centered(kit, "See you in 2027.", 0.7, CREAM, "display", 0.0, -5.1, p, 4, ident="7J")
+    thanks = centered(kit, "Thanks for listening.", 0.38, color(CREAM, 0.75), "medium", 0.0, -5.95, p, 4, ident="7K")
     sparks = [sparkle(kit, 3.7, -6.6, 0.4, LIME, p), sparkle(kit, -3.6, -6.9, 0.28, CREAM, p)]
     s0 = c.start
 
@@ -534,7 +549,7 @@ def build_ui(kit):
         base = kit.rect(w, 0.065, CREAM, radius=0.032, parent=g, x=left + w / 2, y=7.62, layer=0)
         fill = bar(kit, w, 0.065, CREAM, left, 7.62, g, 1)
         segs.append((base, fill))
-    brand = text(kit, "2026 WRAPPED", 0.3, CREAM, "bold", -4.2, 6.98, g, 2)
+    brand = text(kit, "2026 WRAPPED", 0.3, CREAM, "bold", -4.2, 6.98, g, 2, ident="0A")
     eq = [bar(kit, 1.0, 0.085, CREAM, 3.72 + k * 0.15, 6.98, g, 2) for k in range(4)]
     for e in eq:
         e.rot = math.pi / 2            # bars grow upward from the baseline
@@ -597,6 +612,18 @@ def update_wipes(wipes, t):
                 r.y = lerp(-17.0, 0.0, in_out_cubic(progress(t, t0 + 0.06 * j, b - 0.12 + 0.06 * j)))
         else:
             g.x = lerp(-17.0, 0.0, in_out_cubic(u))
+
+
+# -------------------------------------------------------------------- text IDs
+# Every piece of text has an ID: card number + letter, plus a row number in
+# lists ("5E", "4C3"); 0A is the brand on every card. tools/text_ids.py draws
+# them on one still per card into docs/text-ids/.
+# (card title, card start, card end, moment the still is taken)
+_TITLES = {"intro": "Intro", "minutes": "Minutes", "genres": "Genres", "songs": "Top songs",
+           "artist": "Top artist", "age": "Listening age", "summary": "Summary"}
+TEXT_ID_STILLS = [(_TITLES[n], START[n], END[n], END[n] - (2.0 if n == "summary" else 0.6)) for n in NAMES]
+TEXT_ID_NOTES = ["2B counts up from 0.", "6B rolls through random ages before it lands.",
+                 "The 4C1/4D1 row is highlighted."]
 
 
 # ---------------------------------------------------------------- entry points

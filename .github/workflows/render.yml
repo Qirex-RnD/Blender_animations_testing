@@ -19,6 +19,7 @@ on:
       - "ps1kit/**"
       - "motionkit/**"
       - "tools/**"
+      - "!tools/text_ids.py"         # makes docs/text-ids/ only; changes no video
       - ".github/workflows/render.yml"
   workflow_dispatch:
     inputs:
