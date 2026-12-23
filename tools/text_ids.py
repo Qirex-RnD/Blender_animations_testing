@@ -13,8 +13,10 @@ or with the ``bpy`` Python module:
 It renders one still per card (the scene's TEXT_ID_STILLS list of
 (title, card start, card end, moment)), finds the tagged text on each, and
 writes into docs/text-ids/ (or --out DIR):
-    <video>.jpg   the stills with an ID tag on every piece of text
-    <video>.md    the same IDs as a table, with the words each one shows
+    <video>.jpg   all the stills on one sheet, an ID tag on every piece of text
+    <video>.pdf   the same at full size, one card per page, then a list of the
+                  IDs: easy to zoom on a phone
+    <video>.md    the IDs as a table, with the words each one shows
 
 Drawing the tags needs Pillow (pip install pillow). Blender's own Python lacks
 it, so the drawing step runs in python3 from PATH when needed.
@@ -125,7 +127,7 @@ def groups_on(card, skip):
 def draw(data, out_dir):
     from PIL import Image, ImageDraw, ImageFont
 
-    tagf = ImageFont.truetype(os.path.join(FONTS, "Poppins-Bold.ttf"), 34)
+    tagf = ImageFont.truetype(os.path.join(FONTS, "Poppins-Bold.ttf"), 38)
     headf = ImageFont.truetype(os.path.join(FONTS, "ArchivoBlack-Regular.ttf"), 64)
     subf = ImageFont.truetype(os.path.join(FONTS, "Poppins-SemiBold.ttf"), 44)
     W, H = data["width"], data["height"]
@@ -145,7 +147,7 @@ def draw(data, out_dir):
         d.rectangle([x0 + 2, y0 + 2, x1 - 2, y1 - 2], outline=(255, 255, 255), width=2)
 
     def tag(d, b, label):
-        tw, th = d.textlength(label, font=tagf) + 24, 46
+        tw, th = d.textlength(label, font=tagf) + 24, 52
         if b[2] + pad + 10 + tw < W - 10:                   # right of the text
             x, y = b[2] + pad + 10, (b[1] + b[3]) / 2 - th / 2
         else:                                               # above its left corner
@@ -153,7 +155,7 @@ def draw(data, out_dir):
         d.rounded_rectangle([x, y, x + tw, y + th], 12, fill=(0, 0, 0), outline=(255, 255, 255), width=3)
         d.text((x + 12, y + th / 2 + 1), label, font=tagf, fill=(255, 255, 255), anchor="lm")
 
-    tiles, rows_md = [], []
+    tiles, rows_md, by_card = [], [], []
     for k, card in enumerate(data["cards"]):
         im = Image.open(card["image"]).convert("RGB")
         d = ImageDraw.Draw(im)
@@ -163,6 +165,7 @@ def draw(data, out_dir):
             for box, _ in rows.values():
                 outline(d, box)
         order = sorted(groups.items(), key=lambda g: min((b[1], b[0]) for b, _ in g[1].values()))
+        by_card.append([])
         for base, rows in order:
             ids = sorted(rows, key=sort_key)
             nums = [split_id(i)[1] for i in ids]
@@ -177,6 +180,7 @@ def draw(data, out_dir):
                 else:
                     where = f"{k + 1} {card['title']}"
                 rows_md.append((i, where, rows[i][1]))
+                by_card[-1].append((i, rows[i][1]))
         tile = Image.new("RGB", (W, H + head_h), bg)
         tile.paste(im, (0, head_h))
         d = ImageDraw.Draw(tile)
@@ -223,6 +227,12 @@ def draw(data, out_dir):
     img = os.path.join(out_dir, f"{slug}.jpg")
     sheet.save(img, quality=90)
 
+    # the PDF: each card at full size, the explanation, then every ID in a list
+    pages = tiles + list_pages(data, by_card, shared, (W, H + head_h), bg, headf, subf)
+    pdf = os.path.join(out_dir, f"{slug}.pdf")
+    pages[0].save(pdf, save_all=True, append_images=pages[1:], resolution=216, quality=92,
+                  title=f"Text IDs: {slug}")
+
     seen_ids, table = set(), []
     for i, where, body in sorted(rows_md, key=lambda r: sort_key(r[0])):
         if i not in seen_ids:
@@ -234,6 +244,8 @@ def draw(data, out_dir):
           "number for lists. `5E` is card 5, letter E; `4C3` is the third row of `4C`. Use the IDs to "
           "point at text when asking for a change, e.g. \"change 5E to MYTHIC CARD\".", "",
           f"![Every text in {slug}, tagged with its ID]({slug}.jpg)", "",
+          f"For a version you can zoom, download [{slug}.pdf]({slug}.pdf): one card per page at full "
+          "size, then this list.", "",
           "| ID | Card | Text |", "|---|---|---|", *table, ""]
     if data["notes"]:
         md += ["Moving text: " + " ".join(data["notes"]), ""]
@@ -242,7 +254,69 @@ def draw(data, out_dir):
            f"blender -b --factory-startup --python-exit-code 1 -P tools/text_ids.py -- videos/{slug}", "```", ""]
     with open(os.path.join(out_dir, f"{slug}.md"), "w") as fh:
         fh.write("\n".join(md))
-    print(f"wrote {img} and {slug}.md", flush=True)
+    print(f"wrote {img}, {slug}.pdf ({len(pages)} pages) and {slug}.md", flush=True)
+
+
+def list_pages(data, by_card, shared, size, bg, headf, subf):
+    """Pages that list every ID and its words, card by card."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    idf = ImageFont.truetype(os.path.join(FONTS, "Poppins-Bold.ttf"), 42)
+    rowf = ImageFont.truetype(os.path.join(FONTS, "Poppins-Medium.ttf"), 42)
+    white, grey, lime = (255, 255, 255), (170, 170, 180), (200, 245, 60)
+    w, h = size
+    x_id, x_text, right = 60, 250, w - 60
+
+    def wrap(d, text):
+        lines, cur = [], ""
+        for word in text.split():
+            if cur and d.textlength(f"{cur} {word}", font=rowf) > right - x_text:
+                lines.append(cur)
+                cur = word
+            else:
+                cur = f"{cur} {word}".strip()
+        return lines + [cur]
+
+    entries = [("title", "Every text ID")]
+    shared_rows = {}
+    for rows in by_card:
+        for i, body in rows:
+            if i in shared:
+                shared_rows[i] = body
+    if shared_rows:
+        entries.append(("head", "On every card", ""))
+        entries += [("row", i, b) for i, b in sorted(shared_rows.items(), key=lambda r: sort_key(r[0]))]
+    for k, (card, rows) in enumerate(zip(data["cards"], by_card)):
+        entries.append(("head", f"{k + 1}  {card['title']}", f"{mmss(card['start'])}\u2013{mmss(card['end'])}"))
+        entries += [("row", i, b) for i, b in sorted(rows, key=lambda r: sort_key(r[0])) if i not in shared]
+
+    pages, page, d, y = [], None, None, 0
+    for e in entries:
+        if page is None:
+            page = Image.new("RGB", (w, h), bg)
+            d = ImageDraw.Draw(page)
+            y = 90
+        lines = wrap(d, e[2]) if e[0] == "row" else []
+        need = {"title": 130, "head": 120}.get(e[0], 62 * len(lines) + 14)
+        if y + need + (2 * 76 if e[0] == "head" else 0) > h - 60:     # keep a heading with its rows
+            pages.append(page)
+            page = Image.new("RGB", (w, h), bg)
+            d = ImageDraw.Draw(page)
+            y = 90
+        if e[0] == "title":
+            d.text((x_id, y + 40), e[1], font=headf, fill=white, anchor="lm")
+        elif e[0] == "head":
+            y += 30
+            d.text((x_id, y + 40), e[1], font=headf, fill=lime, anchor="lm")
+            d.text((right, y + 40), e[2], font=subf, fill=grey, anchor="rm")
+            y -= 30
+        else:
+            d.text((x_id, y + 31), e[1], font=idf, fill=white, anchor="lm")
+            for n, line in enumerate(lines):
+                d.text((x_text, y + 31 + 62 * n), line, font=rowf, fill=grey, anchor="lm")
+        y += need
+    pages.append(page)
+    return pages
 
 
 # --------------------------------------------------------------------- main

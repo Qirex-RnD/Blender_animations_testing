@@ -4,6 +4,8 @@ Every piece of text in `videos/wrapped-2026` has an ID: the card number, a lette
 
 ![Every text in wrapped-2026, tagged with its ID](wrapped-2026.jpg)
 
+For a version you can zoom, download [wrapped-2026.pdf](wrapped-2026.pdf): one card per page at full size, then this list.
+
 | ID | Card | Text |
 |---|---|---|
 | 0A | every card | 2026 WRAPPED |
