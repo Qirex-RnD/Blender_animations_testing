@@ -106,8 +106,10 @@ perspective camera, so flat layouts line up exactly while things such as the
 trading card can still spin in 3D. Each frame, the video's `on_frame` sets
 every node's position, scale, rotation, opacity and colour from the time, so
 any frame can be rendered on its own. Text uses real fonts and is measured to
-fit; pictures are drawn with numpy. ffmpeg adds a light film grain
-(`video_filter` in `SETTINGS`).
+fit; pictures are drawn with numpy or loaded from PNG files (`Kit.picture`, used
+for emoji). Small 3D objects (`Kit.solid`, such as the vendor's low-poly head)
+light their own faces, since Workbench's flat light shades nothing. ffmpeg adds
+a light film grain (`video_filter` in `SETTINGS`).
 
 `SETTINGS` for these videos: `kit="motionkit"`, `resolution`, `fps`,
 `seconds`, `antialias`, `upscale=1`, `video_filter`, `crf`.

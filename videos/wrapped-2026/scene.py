@@ -1,14 +1,18 @@
 """Your 2026 Wrapped: a year-in-music recap in the style of a streaming
-service's year-end "Wrapped" stories, for a made-up listener.
+service's year-end "Wrapped" stories, here for VitaminSounds, a band playing
+farmers markets.
 
 Seven story cards cut on downbeats of the soundtrack (see music.CARDS):
-intro, minutes listened, top genres, top songs, a top-artist trading card,
-listening age and a shareable summary. Story progress bars run along the top,
-and the topographic contour lines (this year's Wrapped motif) pulse with the
-kick drum of the actual soundtrack. Colour wipes lead from card to card.
+intro, hours performed, top collaborators, top audience reactions (with a
+dancing grandma and a vendor's low-poly head grooving in 3D), a top-venues
+trading card, the number one song and a shareable summary. Story progress
+bars run along the top, and the topographic contour lines (this year's
+Wrapped motif) pulse with the kick drum of the actual soundtrack. Colour
+wipes lead from card to card.
 
-All names and numbers are invented; the artists are nods to this repo's
-earlier videos.
+The summary card still shows the made-up listener of the first version (its
+artists are nods to this repo's earlier videos). Emoji pictures are Noto
+Emoji (see emoji/README.md).
 """
 
 import importlib.util
@@ -56,20 +60,29 @@ LIME, PINK, PURPLE, DEEP = "#c8f53c", "#ff4fa3", "#4a22c4", "#1b1046"
 ORANGE, BLUE, YELLOW, GREY = "#ff6b2c", "#2f4cff", "#ffd23f", "#a9a6b3"
 
 # card: (background, colour of the progress bars and brand on top of it)
-STYLE = {"intro": (DEEP, CREAM), "minutes": (PINK, INK), "genres": (LIME, INK), "songs": (INK, CREAM),
-         "artist": (BLUE, CREAM), "age": (ORANGE, INK), "summary": (PURPLE, CREAM)}
+STYLE = {"intro": (DEEP, CREAM), "hours": (PINK, INK), "crew": (LIME, INK), "reactions": (INK, CREAM),
+         "venues": (BLUE, CREAM), "song": (ORANGE, INK), "summary": (PURPLE, CREAM)}
 
-# ------------------------------------------------------------- the listener
+# --------------------------------------------------------------- the band's year
+HOURS, MARKETS = 34, 10
+CREW = [("Alejandra", "my lovely girlfriend", "kiss.png"),         # (name, note, emoji after the note)
+        ("Felipe", "badass bass boi", None),
+        ("Assorted friends\nand neighbors", None, None)]
+REACTIONS = ["Dancing toddlers",
+             "Dancing parents with\nbabies and toddlers",
+             "Dancing geriatrics",                                   # + a dancing grandma
+             "Vendors vibin'",                                       # + a grooving low-poly head
+             "\u201cYou guys know the right kind\nof music for Farmer's Markets\u201d"]
+VENUES = ["Union Market", "Monroe Street Market", "H Street Market", "The living room"]
+
+# ------------------------------------------- the original listener (summary card)
 MINUTES = 52846
-GENRES = [("Funk", 31), ("Synthwave", 22), ("City Pop", 17), ("Lo-fi Beats", 12), ("Indie Folk", 9)]
 SONGS = [("Funky Platform", "The Low-Poly Band", "sunset"),
          ("Torii at Midnight", "Night Forest", "torii"),
          ("Slap on the Downbeat", "Dance Interrupted", "halftone"),
          ("Neon Tram", "Kiko Mirage", "grid"),
          ("Paper Moons", "Juniper & the Echo", "moons")]
 ARTISTS = ["The Low-Poly Band", "Night Forest", "Dance Interrupted", "Kiko Mirage", "Juniper & the Echo"]
-TOP_PLAYS = 318
-AGE = 64
 
 NAMES = [c[0] for c in music.CARDS]
 START = dict(music.CARDS)
@@ -86,8 +99,8 @@ def tag(node, ident):
 
 
 def text(kit, body, size, fill, font="bold", x=0.0, y=0.0, parent=None, layer=2, align="LEFT", fit=None,
-         ident=None):
-    n = kit.text(body, size, fill, font=font, align=align, x=x, y=y, parent=parent, layer=layer)
+         leading=1.0, ident=None):
+    n = kit.text(body, size, fill, font=font, align=align, x=x, y=y, parent=parent, layer=layer, leading=leading)
     tag(n, ident)
     if fit:
         kit.fit(n, fit)
@@ -95,10 +108,11 @@ def text(kit, body, size, fill, font="bold", x=0.0, y=0.0, parent=None, layer=2,
     return n
 
 
-def centered(kit, body, size, fill, font="display", x=0.0, y=0.0, parent=None, layer=2, fit=None, ident=None):
+def centered(kit, body, size, fill, font="display", x=0.0, y=0.0, parent=None, layer=2, fit=None, leading=1.0,
+             ident=None):
     """Text in a group centred on (x, y), so it scales and turns about its middle."""
     g = kit.group(x, y, layer=layer, parent=parent)
-    n = kit.text(body, size, fill, font=font, align="CENTER", parent=g, layer=0)
+    n = kit.text(body, size, fill, font=font, align="CENTER", parent=g, layer=0, leading=leading)
     tag(n, ident)
     if fit:
         kit.fit(n, fit)
@@ -109,9 +123,10 @@ def centered(kit, body, size, fill, font="display", x=0.0, y=0.0, parent=None, l
 
 
 def pill(kit, body, w, h, fill, ink, size, x, y, parent, layer=4, font="bold", ident=None):
+    """Text on a rounded label; w=None sizes the label to the text."""
     g = kit.group(x, y, layer=layer, parent=parent)
-    kit.rect(w, h, fill, radius=h / 2, parent=g, layer=0)
-    centered(kit, body, size, ink, font, parent=g, layer=1, ident=ident)
+    t = centered(kit, body, size, ink, font, parent=g, layer=1, ident=ident)
+    kit.rect(w if w is not None else kit.width(t.text) + 1.1 * h, h, fill, radius=h / 2, parent=g, layer=0)
     g.bx, g.by = x, y
     return g
 
@@ -121,6 +136,11 @@ def bar(kit, length, height, fill, x, y, parent, layer=3):
     g = kit.group(x, y, layer=layer, parent=parent)
     kit.rect(length, height, fill, radius=height / 2, parent=g, x=length / 2)
     return g
+
+
+def emoji(kit, name, size, **kw):
+    """One of the emoji pictures in emoji/, size units wide."""
+    return kit.picture(os.path.join(_here, "emoji", name), size, **kw)
 
 
 def sparkle(kit, x, y, r, fill, parent, layer=3):
@@ -183,53 +203,74 @@ class Contours:
 
 
 # ------------------------------------------------------------------ artwork
-def cover(kind, n=200):
-    S = 2 * n
-    if kind == "sunset":
-        img = art.gradient(S, S, [(0, ORANGE), (1, PINK)])
-        art.circle(img, S * 0.5, S * 0.42, S * 0.28, YELLOW)
-        for k in range(5):
-            y0 = S * (0.2 + 0.05 * k)
-            art.rect(img, 0, y0, S, y0 + S * 0.01 * (k + 1), "#ff7a52")
-        art.rect(img, 0, 0, S, S * 0.2, PURPLE)
-    elif kind == "torii":
-        img = art.gradient(S, S, [(0, "#0b1030"), (1, "#2c1f6e")])
-        art.circle(img, S * 0.74, S * 0.76, S * 0.12, CREAM)
-        red = "#e23b3b"
-        art.rect(img, S * 0.3, S * 0.18, S * 0.36, S * 0.64, red)
-        art.rect(img, S * 0.64, S * 0.18, S * 0.7, S * 0.64, red)
-        art.rect(img, S * 0.24, S * 0.53, S * 0.76, S * 0.58, red)
-        art.polygon(img, [(S * 0.15, S * 0.66), (S * 0.85, S * 0.66), (S * 0.9, S * 0.74), (S * 0.1, S * 0.74)], red)
-        art.rect(img, 0, 0, S, S * 0.18, "#07070f")
-    elif kind == "halftone":
-        img = art.canvas(S, S, YELLOW)
-        art.stripes(img, S * 0.12, S * 0.045, PINK, angle=45)
-        art.circle(img, S * 0.58, S * 0.45, S * 0.3, INK)
-        art.circle(img, S * 0.58, S * 0.45, S * 0.12, YELLOW)
-        art.circle(img, S * 0.25, S * 0.78, S * 0.1, BLUE)
-    elif kind == "grid":
-        hz = S * 0.42
-        img = art.gradient(S, S, [(0, DEEP), (0.42, DEEP), (0.43, PINK), (1, "#2a0f5c")])
-        art.circle(img, S * 0.5, hz, S * 0.24, YELLOW)
-        for k in range(4):
-            y0 = hz + S * 0.03 + k * S * 0.045
-            art.rect(img, 0, y0, S, y0 + S * 0.008 * (k + 1), "#ff7a52")
-        art.rect(img, 0, 0, S, hz, DEEP)
-        line = "#ff4fd8"
-        for k in range(7):
-            y = hz * (1 - 1 / (1 + 0.45 * (k + 1)) ** 1.6)
-            art.rect(img, 0, hz - y - 2, S, hz - y + 2, line)
-        for k in range(-6, 7):
-            x_far, x_near = S * 0.5 + k * S * 0.05, S * 0.5 + k * S * 0.32
-            art.polygon(img, [(x_far - 1.5, hz), (x_far + 1.5, hz), (x_near + 4, 0), (x_near - 4, 0)], line)
-    else:  # moons
-        img = art.canvas(S, S, CREAM)
-        art.circle(img, S * 0.38, S * 0.52, S * 0.26, BLUE)
-        art.circle(img, S * 0.62, S * 0.42, S * 0.22, ORANGE)
-        art.circle(img, S * 0.55, S * 0.74, S * 0.1, PINK)
-        for k in range(9):
-            art.circle(img, S * (0.12 + 0.1 * k), S * 0.12, S * 0.015, INK)
+def market(w, h):
+    """Card art for the top venue: a striped market awning over a fruit stall at sunset."""
+    W2, H2 = 2 * w, 2 * h
+    img = art.lowpoly(W2, H2, ["#1b1046", "#4a22c4", "#ff4fa3", "#ff8a3d", "#ffd23f"], cols=8, rows=6, seed=3)
+    art.circle(img, W2 * 0.72, H2 * 0.5, H2 * 0.13, YELLOW)
+    n, low = 7, H2 * 0.7
+    sw = W2 / n
+    for i in range(n):
+        stripe = ORANGE if i % 2 == 0 else CREAM
+        art.rect(img, i * sw, low, (i + 1) * sw + 1, H2, stripe)
+        art.circle(img, (i + 0.5) * sw, low, sw / 2, stripe)
+    art.rect(img, 0, H2 * 0.27, W2, H2 * 0.31, "#8a4d2c")
+    art.rect(img, 0, 0, W2, H2 * 0.27, "#6b3b22")
+    fruit = ["#e23b3b", "#ffd23f", "#ff8a3d", "#7fcf3a"]
+    for k in range(10):
+        art.circle(img, W2 * (0.06 + 0.098 * k), H2 * 0.36, H2 * 0.065, fruit[k % 4])
     return art.downsample(img, 2)
+
+
+def lowpoly_head(skin="#e0a878", cap=PINK, brim="#d93d8a", hair="#3a2416", shades=INK, mouth="#7a2b2b", seed=5):
+    """A market vendor's head for Kit.solid: low-poly, in a cap and sunglasses, facing +z.
+    About 1.4 units tall from the bottom of the neck to the top of the cap."""
+    def box(x0, x1, y0, y1, z0, z1):
+        v = [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]
+        return v, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+
+    rng = np.random.default_rng(seed)
+    seg, rings = 9, 7
+    ax, ay, az = 0.40, 0.50, 0.44
+    v = [(0.0, -ay, 0.0)]
+    for j in range(1, rings):
+        lat = -math.pi / 2 + math.pi * j / rings
+        for i in range(seg):
+            lon = 2 * math.pi * (i + 0.5 * (j % 2)) / seg
+            r = 1 + rng.uniform(-0.05, 0.05)
+            v.append((ax * r * math.cos(lat) * math.sin(lon), ay * r * math.sin(lat),
+                      az * r * math.cos(lat) * math.cos(lon)))
+    v.append((0.0, ay, 0.0))
+    f = [(0, 1 + i, 1 + (i + 1) % seg) for i in range(seg)]
+    for j in range(rings - 2):
+        a, b = 1 + j * seg, 1 + (j + 1) * seg
+        for i in range(seg):
+            i1 = (i + 1) % seg
+            if j % 2 == 0:
+                f += [(a + i, a + i1, b + i), (a + i1, b + i1, b + i)]
+            else:
+                f += [(a + i, b + i1, b + i), (a + i, a + i1, b + i1)]
+    last = 1 + (rings - 2) * seg
+    f += [(len(v) - 1, last + (i + 1) % seg, last + i) for i in range(seg)]
+    vv = np.array(v)
+    fills = []
+    for face in f:
+        cx, cy, cz = vv[list(face)].mean(axis=0)
+        fills.append(cap if cy > 0.14 else hair if cy > -0.22 and abs(math.atan2(cx, cz)) > 1.75 else skin)
+    parts = [(v, f, fills),
+             (*box(-0.36, 0.36, 0.12, 0.17, 0.12, 0.74), brim),
+             (*box(-0.34, 0.34, -0.03, 0.12, 0.32, 0.49), shades),
+             (*box(-0.09, 0.09, -0.32, -0.27, 0.31, 0.40), mouth)]
+    for sgn in (-1, 1):
+        parts.append((*box(sgn * 0.36, sgn * 0.46, -0.12, 0.06, -0.07, 0.08), skin))
+    nose = [(0.0, -0.17, 0.56), (-0.07, -0.03, 0.42), (0.07, -0.03, 0.42), (0.07, -0.21, 0.40), (-0.07, -0.21, 0.40)]
+    parts.append((nose, [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (1, 4, 3, 2)], skin))
+    ring = [(0.17 * math.cos(2 * math.pi * i / 6), 0.17 * math.sin(2 * math.pi * i / 6)) for i in range(6)]
+    neck = [(x, y, z) for x, z in ring for y in (-0.80, -0.36)]
+    neck_f = [(2 * i, 2 * ((i + 1) % 6), 2 * ((i + 1) % 6) + 1, 2 * i + 1) for i in range(6)]
+    neck_f += [tuple(range(0, 12, 2)), tuple(range(1, 12, 2))]
+    parts.append((neck, neck_f, skin))
+    return parts
 
 
 def mosaic(w, h, palette, seed, cols, rows, sun=None):
@@ -284,94 +325,107 @@ def build_intro(kit, c):
     c.update = update
 
 
-def build_minutes(kit, c):
+def build_hours(kit, c):
     p = c.root
     th = np.linspace(0, 2 * np.pi, 120, endpoint=False)
     circ = np.column_stack([np.cos(th), np.sin(th)])
     waves = [kit.line(circ, 0.07, "#ff7cc0", closed=True, parent=p, layer=1) for _ in range(9)]
-    head = centered(kit, "This year you listened to", 0.5, INK, "semibold", 0.0, 4.35, p, 4, ident="2A")
-    counter = centered(kit, f"{MINUTES:,}", 3.0, INK, "display", 0.0, 1.0, p, 5, fit=8.2, ident="2B")
-    unit = centered(kit, "minutes", 0.95, INK, "bold", 0.0, -1.25, p, 5, ident="2C")
-    badge = pill(kit, "Top 3% of listeners", 5.9, 1.0, LIME, INK, 0.46, 0.0, -3.25, p, 6, ident="2D")
-    days = centered(kit, "That's 36 days of nonstop music.", 0.42, INK, "semibold", 0.0, -5.0, p, 4, fit=8.0,
-                    ident="2E")
-    sparks = [sparkle(kit, -3.6, 3.05, 0.3, CREAM, p), sparkle(kit, 3.75, -0.4, 0.38, CREAM, p),
-              sparkle(kit, -3.3, -1.95, 0.22, CREAM, p)]
+    head = centered(kit, "You performed", 0.6, INK, "semibold", 0.0, 4.5, p, 4, ident="2A")
+    counter = centered(kit, str(HOURS), 4.6, INK, "display", 0.0, 1.45, p, 5, fit=8.2, ident="2B")
+    unit = centered(kit, "hours of music", 0.95, INK, "bold", 0.0, -1.5, p, 5, fit=8.0, ident="2C")
+    badge = pill(kit, f"at {MARKETS} Farmer's Markets!", None, 1.05, LIME, INK, 0.5, 0.0, -3.55, p, 6,
+                 ident="2D")
+    sparks = [sparkle(kit, -3.6, 3.4, 0.3, CREAM, p), sparkle(kit, 3.7, 0.0, 0.38, CREAM, p),
+              sparkle(kit, 3.3, -5.3, 0.3, CREAM, p), sparkle(kit, -3.2, -5.0, 0.22, CREAM, p)]
     c0, c1 = music.TIMES["count"]
     s0 = c.start
 
     def update(t, lv):
         for i, w in enumerate(waves):
             r = 0.8 + ((t - s0) * 1.1 + i * 1.0) % 9.0
-            w.points(circ * r + np.array([0.0, 1.0]))
+            w.points(circ * r + np.array([0.0, 1.45]))
             w.alpha = (0.75 * (1 - r / 9.8) + 0.25 * lv["kick"]) * progress(t, s0, s0 + 0.3)
         rise(head, t, s0 + 0.15)
         pop(counter, t, s0 + 0.35, 0.5, s0=0.6)
-        counter.text.body = f"{count_up(t, c0, c1 - c0, MINUTES):,}"
+        counter.text.body = str(count_up(t, c0, c1 - c0, HOURS))
         counter.scale *= 1 + 0.07 * pulse(t, [c1], 0.18)
         rise(unit, t, s0 + 0.5)
         pop(badge, t, c1 + 0.1, 0.5)
         badge.rot = -0.06
-        rise(days, t, c1 + 0.6)
         for s in sparks:
             twinkle(s, t, lv["kick"])
             s.alpha = progress(t, c1, c1 + 0.2)
     c.update = update
 
 
-def build_genres(kit, c):
+def build_crew(kit, c):
     p = c.root
-    lines = Contours(kit, 3.6, -6.2, 9, 0.5, 0.5, 0.045, "#a6d41c", p, seed=4)
-    head = text(kit, "Your top genre was", 0.48, INK, "semibold", -4.0, 6.0, p, 4, ident="3A")
-    big = centered(kit, "FUNK", 3.0, INK, "display", 0.0, 3.75, p, 4, fit=8.0, ident="3B")
+    lines = Contours(kit, 3.6, -6.4, 9, 0.5, 0.5, 0.045, "#a6d41c", p, seed=4)
+    big = centered(kit, "COLLABORATORS", 1.5, INK, "display", 0.0, 4.25, p, 4, fit=8.0, ident="3B")
+    top = centered(kit, "TOP THREE", big.text.obj.data.size, INK, "display", 0.0, 5.5, p, 4, ident="3A")
+    colours, lengths = [INK, PURPLE, PINK], [8.0, 6.2, 4.4]
     rows = []
-    top = GENRES[0][1]
-    colours = [INK, PURPLE, PINK, BLUE, ORANGE]
-    for i, (name, share) in enumerate(GENRES):
-        y = 0.75 - i * 1.5
-        label = text(kit, f"{i + 1}   {name}", 0.42, INK, "bold", -4.0, y, p, 4, ident=f"3C{i + 1}")
-        pct = text(kit, f"{share}%", 0.4, INK, "semibold", 4.0, y, p, 4, align="RIGHT", ident=f"3D{i + 1}")
-        track = kit.rect(8.0, 0.36, color(INK, 0.1), radius=0.18, parent=p, layer=2, x=0.0, y=y - 0.5)
-        fill = bar(kit, 8.0 * share / top, 0.36, colours[i], -4.0, y - 0.5, p, 3)
-        rows.append((label, pct, track, fill, share))
+    for i, (name, note, emo) in enumerate(CREW):
+        y = 1.55 - i * 2.75
+        g = kit.group(0.0, y, layer=4, parent=p)
+        g.bx, g.by = 0.0, y
+        text(kit, str(i + 1), 1.1, INK, "display", -4.0, -0.5, g, 1, ident=f"3C{i + 1}")
+        text(kit, name, 0.62, INK, "bold", -2.85, 0.05, g, 1, leading=0.9, ident=f"3D{i + 1}")
+        e = None
+        if note:
+            nt = text(kit, note, 0.42, color(INK, 0.72), "semibold", -2.85, -0.62, g, 1, ident=f"3E{i + 1}")
+            if emo:
+                e = emoji(kit, emo, 0.62, parent=g, layer=2, x=-2.85 + kit.width(nt) + 0.42, y=-0.47)
+        track = kit.rect(8.0, 0.36, color(INK, 0.1), radius=0.18, parent=g, layer=0, y=-1.35)
+        fill = bar(kit, lengths[i], 0.36, colours[i], -4.0, -1.35, g, 0.5)
+        rows.append((g, track, fill, e))
     s0 = c.start
 
     def update(t, lv):
         lines.update(t, lv["kick"], progress(t, s0, s0 + 1.2))
-        rise(head, t, s0 + 0.15)
+        rise(top, t, s0 + 0.15)
         pop(big, t, s0 + 0.4, 0.6, s0=0.3)
         big.scale *= 1 + 0.04 * lv["kick"] * (t > s0 + 1.0)
-        for i, (label, pct, track, fill, share) in enumerate(rows):
-            ti = s0 + 1.0 + i * 0.25
-            slide(label, t, ti, dx=-1.2, dur=0.5)
-            label.alpha = progress(t, ti, ti + 0.2)
-            track.alpha = progress(t, ti, ti + 0.3)
-            fill.sx = out_cubic(progress(t, ti + 0.05, ti + 0.7))
-            pct.body = f"{count_up(t, ti + 0.05, 0.65, share, out_cubic)}%"
-            pct.alpha = progress(t, ti, ti + 0.2)
+        for i, (g, track, fill, e) in enumerate(rows):
+            ti = s0 + 1.0 + i * 0.35
+            slide(g, t, ti, dx=-1.2, dur=0.5)
+            g.alpha = progress(t, ti, ti + 0.25)
+            fill.sx = out_cubic(progress(t, ti + 0.1, ti + 0.8))
+            if e is not None:
+                pop(e, t, ti + 0.6, 0.45)
+                e.scale *= 1 + 0.12 * lv["kick"]
+                e.rot = 0.12 * math.sin(3.0 * t)
     c.update = update
 
 
-def build_songs(kit, c):
+def build_reactions(kit, c):
     p = c.root
-    head = text(kit, "Your top songs", 1.0, CREAM, "display", -4.0, 5.6, p, 4, fit=7.4, ident="4A")
-    star = kit.star(4, 0.6, 0.17, LIME, parent=p, layer=3, x=3.75, y=5.95)
-    rows = []
-    for i, (title, artist, kind) in enumerate(SONGS):
-        g = kit.group(0.0, 3.3 - i * 1.85, layer=3, parent=p)
+    head = text(kit, "Top five\naudience reactions", 0.95, CREAM, "display", -4.0, 5.95, p, 4, fit=7.4,
+                leading=0.85, ident="4A")
+    star = kit.star(4, 0.6, 0.17, LIME, parent=p, layer=3, x=3.6, y=6.2)
+    head_plane = kit.plane(2.0, parent=p, layer=6)        # the 3D head turns in front of the flat rows
+    rows, extras = [], {}
+    for i, words in enumerate(REACTIONS):
+        g = kit.group(0.0, 3.15 - i * 2.05, layer=3, parent=p)
         g.bx, g.by = g.x, g.y
         hl = None
         if i == 0:
             hl = kit.group(-4.4, 0.0, layer=0, parent=g)
             kit.rect(8.8, 1.66, LIME, radius=0.3, parent=hl, x=4.4)
         rank = text(kit, str(i + 1), 0.9, CREAM, "display", -4.05, -0.33, g, 2, ident=f"4B{i + 1}")
-        img = kit.image(1.4, 1.4, cover(kind), radius=0.12, parent=g, x=-2.3, layer=2)
-        tt = text(kit, title, 0.46, CREAM, "bold", -1.35, 0.08, g, 2, fit=5.6, ident=f"4C{i + 1}")
-        aa = text(kit, artist, 0.34, GREY, "medium", -1.35, -0.48, g, 2, fit=5.6, ident=f"4D{i + 1}")
-        rows.append((g, hl, rank, img, tt, aa))
-    call1 = text(kit, "You played Funky Platform", 0.42, CREAM, "semibold", -4.0, -6.05, p, 4, ident="4E")
-    call2 = text(kit, f"{TOP_PLAYS} times this year.", 0.62, LIME, "display", -4.0, -6.95, p, 4, fit=8.0,
-                 ident="4F")
+        two = "\n" in words
+        tt = text(kit, words, 0.56, CREAM, "bold", -3.0, 0.08 if two else -0.2, g, 2, fit=7.0, leading=0.9,
+                  ident=f"4C{i + 1}")
+        end = -3.0 + kit.width(tt)
+        if i == 2:
+            gm = emoji(kit, "grandma.png", 1.05, parent=g, layer=3, x=end + 0.8, y=0.0)
+            gm.bx = gm.x
+            extras["grandma"] = gm
+        if i == 3:
+            h = kit.solid(lowpoly_head(), ambient=0.55, parent=head_plane)
+            h.scale = 0.95
+            extras["head"], extras["head_at"] = h, end + 0.85
+        rows.append((g, hl, rank, tt))
     s0 = c.start
     t_hl = s0 + 3.0
 
@@ -379,25 +433,31 @@ def build_songs(kit, c):
         rise(head, t, s0 + 0.1)
         pop(star, t, s0 + 0.3, 0.5)
         star.rot = 0.8 * t
-        for i, (g, hl, rank, img, tt, aa) in enumerate(rows):
+        for i, (g, hl, rank, tt) in enumerate(rows):
             slide(g, t, s0 + 0.5 + i * 0.25, dx=7.0, dur=0.7)
-            img.scale = 1 + 0.06 * lv["kick"]
-            img.rot = 0.04 * math.sin(2 * t + i)
             if hl is not None:
                 u = out_expo(progress(t, t_hl, t_hl + 0.45))
                 hl.sx = u
                 rank.tint(mix(color(CREAM), color(INK), u))
                 tt.tint(mix(color(CREAM), color(INK), u))
-                aa.tint(mix(color(GREY), color("#3a3940"), u))
-        rise(call1, t, t_hl + 0.5)
-        rise(call2, t, t_hl + 0.7)
+        beat = (t - s0) / music.BEAT
+        gm = extras["grandma"]                              # grandma dances: sway, hop on every beat
+        gm.rot = 0.3 * math.sin(math.pi * beat)
+        gm.x = gm.bx + 0.1 * math.sin(math.pi * beat)
+        gm.y = 0.14 * abs(math.sin(math.pi * beat))
+        gm.scale = 1 + 0.08 * lv["kick"]
+        h, g4 = extras["head"], rows[3][0]                  # vendor's head: turns all the way round, nods on the kick
+        h.x, h.y = g4.x + extras["head_at"], g4.y + 0.1 + 0.05 * lv["kick"]
+        h.alpha = g4.alpha
+        h.ry = 2 * math.pi * (t - s0) / 2.4
+        h.rx = 0.06 + 0.32 * lv["kick"]
     c.update = update
 
 
-def build_artist(kit, c):
+def build_venues(kit, c):
     p = c.root
     lines = Contours(kit, 0.0, -0.4, 13, 0.9, 0.62, 0.05, "#5a72ff", p, seed=7)
-    head = centered(kit, "Your top artist", 0.55, CREAM, "semibold", 0.0, 6.15, p, 4, ident="5A")
+    head = centered(kit, "Your top venues", 0.55, CREAM, "semibold", 0.0, 6.15, p, 4, ident="5A")
     card = kit.group(0.0, -0.45, parent=kit.plane(4.0, parent=p))      # room to spin in 3D
     # front: ink border, cream face
     kit.rect(6.4, 9.0, INK, radius=0.42, parent=card, layer=0)
@@ -407,29 +467,24 @@ def build_artist(kit, c):
     kit.ring(1.7, 0.28, LIME, parent=card, layer=-2)
     kit.star(4, 1.05, 0.3, LIME, parent=card, layer=-2)
     for k in range(6):
-        kit.circle(0.12, CREAM, parent=card, layer=-2, x=2.3 * math.cos(k * math.pi / 3), y=2.3 * math.sin(k * math.pi / 3) * 1.5)
+        kit.circle(0.12, CREAM, parent=card, layer=-2, x=2.3 * math.cos(k * math.pi / 3),
+                   y=2.3 * math.sin(k * math.pi / 3) * 1.5)
     # front contents
-    chip = pill(kit, "#1 ARTIST", 2.35, 0.6, INK, CREAM, 0.3, -1.7, 3.72, card, 2, ident="5B")
-    kit.image(5.5, 4.0, mosaic(330, 240, ["#1b1046", "#4a22c4", "#ff4fa3", "#ff8a3d", "#ffd23f"], 3, 8, 6,
-                               sun=(0.66, 0.66, 0.2, YELLOW)), radius=0.22, parent=card, y=1.2, layer=1.5)
-    centered(kit, "The Low-Poly Band", 0.7, INK, "display", 0.0, -1.35, card, 2, fit=5.5, ident="5D")
-    centered(kit, "LEGENDARY CARD", 0.28, ORANGE, "display", 0.0, -1.95, card, 2, ident="5E")
+    pill(kit, "#1 VENUE", 2.35, 0.6, INK, CREAM, 0.3, -1.7, 3.72, card, 2, ident="5B")
+    kit.image(5.5, 4.0, market(330, 240), radius=0.22, parent=card, y=1.2, layer=1.5)
+    centered(kit, VENUES[0], 0.7, INK, "display", 0.0, -1.35, card, 2, fit=5.5, ident="5C")
+    centered(kit, "LEGENDARY CARD", 0.28, ORANGE, "display", 0.0, -1.95, card, 2, ident="5D")
     kit.rect(5.5, 0.03, color(INK, 0.25), parent=card, y=-2.32, layer=1.5)
-    for k, (label, value) in enumerate((("Minutes listened", "9,312"), ("Songs played", "214"),
-                                        ("Streak", "41 days"))):
-        y = -2.88 - k * 0.57
-        text(kit, label, 0.32, "#5a5860", "medium", -2.75, y, card, 2, ident=f"5F{k + 1}")
-        text(kit, value, 0.42, INK, "bold", 2.75, y, card, 2, align="RIGHT", ident=f"5G{k + 1}")
-    stamp = kit.group(2.45, 3.9, layer=4, parent=card)
-    kit.circle(1.0, LIME, parent=stamp, layer=0)
-    kit.ring(0.86, 0.04, INK, parent=stamp, layer=0.5)
-    centered(kit, "TOP", 0.34, INK, "display", 0.0, 0.25, stamp, 1, ident="5C")
-    centered(kit, "0.5%", 0.5, INK, "display", 0.0, -0.22, stamp, 1, ident="5C")
-    foot = centered(kit, "You're in the top 0.5% of their listeners.", 0.4, CREAM, "semibold",
-                    0.0, -6.75, p, 4, fit=8.0, ident="5H")
+    couch = None
+    for k, name in enumerate(VENUES[1:]):
+        rank, y = k + 2, -2.88 - k * 0.57
+        text(kit, f"#{rank}", 0.34, "#5a5860", "bold", -2.75, y, card, 2, ident=f"5E{rank}")
+        nm = text(kit, name, 0.4, INK, "bold", -2.0, y, card, 2, fit=4.6, ident=f"5F{rank}")
+        if name == "The living room":
+            couch = emoji(kit, "couch.png", 0.55, parent=card, layer=2.5, x=-2.0 + kit.width(nm) + 0.38, y=y + 0.13)
     sparks = [sparkle(kit, -3.7, 4.4, 0.34, CREAM, p, 12), sparkle(kit, 3.8, -4.9, 0.4, LIME, p, 12),
               sparkle(kit, -3.9, -3.6, 0.22, CREAM, p, 12)]
-    s0 = music.TIMES["artist"]
+    s0 = music.TIMES["venues"]
 
     def update(t, lv):
         lines.update(t, lv["kick"], progress(t, s0, s0 + 1.0))
@@ -441,25 +496,22 @@ def build_artist(kit, c):
         card.scale = lerp(0.4, 1.0, out_back(u, 1.2))
         card.y = -0.45 - 8.5 * (1 - out_expo(progress(t, s0, s0 + 0.7))) + 0.08 * idle * math.sin(2.2 * t)
         card.alpha = 1.0 if t >= s0 else 0.0
-        v = progress(t, s0 + 2.0, s0 + 2.3)
-        stamp.alpha = 1.0 if v > 0 else 0.0
-        stamp.scale = lerp(2.6, 1.0, out_expo(v))
-        stamp.rot = -0.28
-        rise(foot, t, s0 + 2.6)
+        if couch is not None:
+            couch.scale = 1 + 0.1 * lv["kick"]
         for s in sparks:
             twinkle(s, t, lv["kick"])
             s.alpha = progress(t, s0 + 1.2, s0 + 1.5)
     c.update = update
 
 
-def build_age(kit, c):
+def build_song(kit, c):
     p = c.root
     lines = Contours(kit, -3.3, 4.6, 10, 0.5, 0.5, 0.05, "#ff8d5a", p, seed=9)
-    head = centered(kit, "Your listening age is", 0.55, INK, "semibold", 0.0, 5.3, p, 4, ident="6A")
-    num = centered(kit, str(AGE), 4.6, INK, "display", 0.0, 1.45, p, 5, fit=6.4, ident="6B")
-    l1 = text(kit, "Thanks to all that", 0.6, INK, "bold", -4.0, -2.3, p, 4, ident="6C")
-    l2 = text(kit, "'70s funk.", 0.6, INK, "bold", -4.0, -3.1, p, 4, ident="6D")
-    l3 = text(kit, "Born in 1962, at heart.", 0.38, color(INK, 0.75), "medium", -4.0, -4.05, p, 4, ident="6E")
+    head = centered(kit, "Number one song\nof 2026 is...", 0.62, INK, "semibold", 0.0, 5.1, p, 4, leading=0.9,
+                    ident="6A")
+    mystery = centered(kit, "?", 4.6, INK, "display", 0.0, 1.45, p, 5, ident="6B")
+    reveal = centered(kit, "(it was all\nimprovised)", 1.5, INK, "display", 0.0, 1.3, p, 5, fit=7.6, leading=0.85,
+                      ident="6C")
     vinyl = kit.group(2.9, -5.6, layer=3, parent=p)
     vinyl.bx, vinyl.by = vinyl.x, vinyl.y
     kit.circle(2.3, INK, parent=vinyl, layer=0, segments=96)
@@ -468,26 +520,27 @@ def build_age(kit, c):
     kit.circle(0.8, YELLOW, parent=vinyl, layer=1)
     kit.rect(1.0, 0.16, ORANGE, parent=vinyl, layer=1.5, y=0.35)
     kit.circle(0.08, ORANGE, parent=vinyl, layer=1.5)
-    ticks = music.age_ticks()
-    a0, a1 = music.TIMES["age_roll"]
+    ticks = music.roll_ticks()
+    a0, a1 = music.TIMES["reveal_roll"]
     s0 = c.start
 
     def update(t, lv):
         lines.update(t, lv["kick"], progress(t, s0, s0 + 1.2))
         rise(head, t, s0 + 0.15)
-        pop(num, t, s0 + 0.45, 0.5, s0=0.5)
-        if t < a1:
-            k = sum(1 for tt in ticks if tt <= t)
-            num.text.body = str(18 + (k * 37) % 79)
-        else:
-            num.text.body = str(AGE)
-        num.scale *= 1 + 0.1 * pulse(t, [a1], 0.15)
+        pop(mystery, t, s0 + 0.45, 0.5, s0=0.5)
+        k = sum(1 for tt in ticks if tt <= t)              # the ? jolts on every tick of the roll
+        mystery.scale *= 1 + 0.14 * pulse(t, ticks, 0.07)
+        mystery.rot = 0.12 * (1 if k % 2 else -1) if k else 0.0
+        if t >= a1:                                        # ...then gives way to the answer
+            u = progress(t, a1, a1 + 0.15)
+            mystery.scale *= 1 - u
+            mystery.alpha = 1 - u
+        pop(reveal, t, a1, 0.55, s0=0.2)
+        reveal.scale *= 1 + 0.1 * pulse(t, [a1], 0.15)
+        reveal.rot = -0.04
         vinyl.x = vinyl.bx + 5.5 * (1 - out_expo(progress(t, s0 + 0.3, s0 + 1.0)))
         vinyl.rot = -3.2 * t
         vinyl.alpha = 1.0 if t >= s0 + 0.3 else 0.0
-        rise(l1, t, a1 + 0.25)
-        rise(l2, t, a1 + 0.4)
-        rise(l3, t, a1 + 0.75)
     c.update = update
 
 
@@ -534,8 +587,8 @@ def build_summary(kit, c):
     c.update = update
 
 
-BUILDERS = {"intro": build_intro, "minutes": build_minutes, "genres": build_genres, "songs": build_songs,
-            "artist": build_artist, "age": build_age, "summary": build_summary}
+BUILDERS = {"intro": build_intro, "hours": build_hours, "crew": build_crew, "reactions": build_reactions,
+            "venues": build_venues, "song": build_song, "summary": build_summary}
 
 
 # ------------------------------------------------------- top bar and wipes
@@ -618,12 +671,17 @@ def update_wipes(wipes, t):
 # Every piece of text has an ID: card number + letter, plus a row number in
 # lists ("5E", "4C3"); 0A is the brand on every card. tools/text_ids.py draws
 # them on one still per card into docs/text-ids/.
-# (card title, card start, card end, moment the still is taken)
-_TITLES = {"intro": "Intro", "minutes": "Minutes", "genres": "Genres", "songs": "Top songs",
-           "artist": "Top artist", "age": "Listening age", "summary": "Summary"}
+# (card title, card start, card end, moment the still is taken[, caption])
+_TITLES = {"intro": "Intro", "hours": "Hours performed", "crew": "Collaborators", "reactions": "Audience reactions",
+           "venues": "Top venues", "song": "Number one song", "summary": "Summary"}
 TEXT_ID_STILLS = [(_TITLES[n], START[n], END[n], END[n] - (2.0 if n == "summary" else 0.6)) for n in NAMES]
-TEXT_ID_NOTES = ["2B counts up from 0.", "6B rolls through random ages before it lands.",
-                 "The 4C1/4D1 row is highlighted."]
+# the ? (6B) and the answer (6C) are never on screen together: show card 6 twice
+_k = NAMES.index("song")
+TEXT_ID_STILLS[_k:_k + 1] = [(_TITLES["song"], START["song"], END["song"], music.TIMES["reveal_roll"][1] - 0.3,
+                              "before reveal"),
+                             (_TITLES["song"], START["song"], END["song"], END["song"] - 0.6, "after reveal")]
+TEXT_ID_NOTES = ["2B counts up from 0.", "6B jolts with the drumroll, then 6C replaces it.",
+                 "The 4B1/4C1 row is highlighted."]
 
 
 # ---------------------------------------------------------------- entry points

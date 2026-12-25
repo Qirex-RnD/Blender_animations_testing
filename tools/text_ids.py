@@ -11,8 +11,11 @@ or with the ``bpy`` Python module:
     python tools/text_ids.py videos/wrapped-2026
 
 It renders one still per card (the scene's TEXT_ID_STILLS list of
-(title, card start, card end, moment)), finds the tagged text on each, and
-writes into docs/text-ids/ (or --out DIR):
+(title, card start, card end, moment[, caption])), finds the tagged text on
+each, and
+writes into docs/text-ids/ (or --out DIR). A card whose texts are never all on
+screen at once can be listed twice with the same start; give each a caption.
+Output:
     <video>.jpg   all the stills on one sheet, an ID tag on every piece of text
     <video>.pdf   the same at full size, one card per page, then a list of the
                   IDs: easy to zoom on a phone
@@ -62,8 +65,11 @@ def collect(video_dir, work):
     r = kit.scene.render
     w, h = r.resolution_x * r.resolution_percentage // 100, r.resolution_y * r.resolution_percentage // 100
 
-    cards = []
-    for title, start, end, t in stills:
+    cards, num = [], 0
+    for entry in stills:
+        title, start, end, t = entry[:4]
+        if not cards or start != cards[-1]["start"]:
+            num += 1
         f = round(t * kit.fps) + 1
         kit.scene.frame_set(f)
         scene.on_frame(kit, f, (f - 1) / kit.fps)
@@ -81,7 +87,8 @@ def collect(video_dir, work):
                 ys.append((1 - p.y) * h)
             texts.append({"id": o["text_id"], "body": o.data.body, "box": [min(xs), min(ys), max(xs), max(ys)]})
         kit.render(work, None, [f], log=lambda *a: None)
-        cards.append({"title": title, "start": start, "end": end, "image": os.path.join(work, f"{f:04d}.png"),
+        cards.append({"num": num, "title": title, "start": start, "end": end,
+                      "caption": entry[4] if len(entry) > 4 else None, "image": os.path.join(work, f"{f:04d}.png"),
                       "texts": texts})
         print(f"  {title}: {len(texts)} tagged texts at {t:.1f}s", flush=True)
     return {"video": slug, "width": w, "height": h, "notes": list(getattr(scene, "TEXT_ID_NOTES", [])),
@@ -135,57 +142,75 @@ def draw(data, out_dir):
     bg = (18, 18, 22)
 
     # an ID seen on several cards (the brand on top) is tagged on the first only
-    seen = {}
+    seen, first = {}, {}
     for k, card in enumerate(data["cards"]):
         for it in card["texts"]:
-            seen.setdefault(it["id"], []).append(k)
-    shared = {i for i, ks in seen.items() if len(set(ks)) > 1}
+            seen.setdefault(it["id"], set()).add(card["num"])
+            first.setdefault(it["id"], k)
+    shared = {i for i, nums in seen.items() if len(nums) > 1}
+    all_nums = {card["num"] for card in data["cards"]}
+    titles = {}
+    for card in data["cards"]:
+        titles.setdefault(card["num"], card)
 
     def outline(d, b):
         x0, y0, x1, y1 = b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad
         d.rectangle([x0, y0, x1, y1], outline=(0, 0, 0), width=6)
         d.rectangle([x0 + 2, y0 + 2, x1 - 2, y1 - 2], outline=(255, 255, 255), width=2)
 
-    def tag(d, b, label):
+    def tag(d, b, label, avoid):
+        """Draw a tag beside box b: the first of right, left, above, below that stays on
+        screen and clear of the boxes in avoid (which it then joins)."""
         tw, th = d.textlength(label, font=tagf) + 24, 52
-        if b[2] + pad + 10 + tw < W - 10:                   # right of the text
-            x, y = b[2] + pad + 10, (b[1] + b[3]) / 2 - th / 2
-        else:                                               # above its left corner
-            x, y = b[0] - pad, b[1] - pad - th - 6
+        my = (b[1] + b[3]) / 2 - th / 2
+        spots = [(b[2] + pad + 10, my), (b[0] - pad - 10 - tw, my), (b[0] - pad, b[1] - pad - th - 6),
+                 (b[0] - pad, b[3] + pad + 6), (b[2] + pad - tw, b[1] - pad - th - 6)]
+
+        def fits(x, y):
+            return 6 <= x and x + tw <= W - 6 and 6 <= y and y + th <= H - 6
+
+        def clear(x, y):
+            return all(x + tw + 4 < a[0] or a[2] + 4 < x or y + th + 4 < a[1] or a[3] + 4 < y for a in avoid)
+
+        on_screen = [sp for sp in spots if fits(*sp)] or spots
+        x, y = next((sp for sp in on_screen if clear(*sp)), on_screen[0])
+        avoid.append((x, y, x + tw, y + th))
         d.rounded_rectangle([x, y, x + tw, y + th], 12, fill=(0, 0, 0), outline=(255, 255, 255), width=3)
         d.text((x + 12, y + th / 2 + 1), label, font=tagf, fill=(255, 255, 255), anchor="lm")
 
-    tiles, rows_md, by_card = [], [], []
+    tiles, rows_md, by_num = [], [], {}
     for k, card in enumerate(data["cards"]):
         im = Image.open(card["image"]).convert("RGB")
         d = ImageDraw.Draw(im)
-        skip = {i for i in shared if seen[i][0] != k}
+        skip = {i for i in shared if first[i] != k}
+        num = card["num"]
         groups = groups_on(card, skip)
         for rows in groups.values():
             for box, _ in rows.values():
                 outline(d, box)
         order = sorted(groups.items(), key=lambda g: min((b[1], b[0]) for b, _ in g[1].values()))
-        by_card.append([])
+        avoid = [(b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad)
+                 for rows in groups.values() for b, _ in rows.values()]
         for base, rows in order:
             ids = sorted(rows, key=sort_key)
             nums = [split_id(i)[1] for i in ids]
             label = base if nums == [0] else f"{base}{min(nums)}–{max(nums)}"
-            tag(d, rows[ids[0]][0], label)
+            tag(d, rows[ids[0]][0], label, avoid)
             for i in ids:
-                on = sorted(set(seen[i]))
-                if len(on) == len(data["cards"]):
+                on = sorted(seen[i])
+                if len(on) == len(all_nums):
                     where = "every card"
                 elif len(on) > 1:
-                    where = "cards " + ", ".join(str(c + 1) for c in on)
+                    where = "cards " + ", ".join(str(c) for c in on)
                 else:
-                    where = f"{k + 1} {card['title']}"
+                    where = f"{num} {titles[num]['title']}"
                 rows_md.append((i, where, rows[i][1]))
-                by_card[-1].append((i, rows[i][1]))
+                by_num.setdefault(num, {})[i] = rows[i][1]
         tile = Image.new("RGB", (W, H + head_h), bg)
         tile.paste(im, (0, head_h))
         d = ImageDraw.Draw(tile)
-        d.text((24, head_h // 2), f"{k + 1}  {card['title']}", font=headf, fill=(255, 255, 255), anchor="lm")
-        d.text((W - 24, head_h // 2), f"{mmss(card['start'])}–{mmss(card['end'])}", font=subf,
+        d.text((24, head_h // 2), f"{num}  {card['title']}", font=headf, fill=(255, 255, 255), anchor="lm")
+        d.text((W - 24, head_h // 2), card["caption"] or f"{mmss(card['start'])}–{mmss(card['end'])}", font=subf,
                fill=(170, 170, 180), anchor="rm")
         tiles.append(tile)
 
@@ -228,7 +253,7 @@ def draw(data, out_dir):
     sheet.save(img, quality=90)
 
     # the PDF: each card at full size, the explanation, then every ID in a list
-    pages = tiles + list_pages(data, by_card, shared, (W, H + head_h), bg, headf, subf)
+    pages = tiles + list_pages(titles, by_num, shared, (W, H + head_h), bg, headf, subf)
     pdf = os.path.join(out_dir, f"{slug}.pdf")
     pages[0].save(pdf, save_all=True, append_images=pages[1:], resolution=216, quality=92,
                   title=f"Text IDs: {slug}")
@@ -237,7 +262,7 @@ def draw(data, out_dir):
     for i, where, body in sorted(rows_md, key=lambda r: sort_key(r[0])):
         if i not in seen_ids:
             seen_ids.add(i)
-            cell = body.replace("|", r"\|")
+            cell = body.replace("|", r"\|").replace("\n", " / ")
             table.append(f"| {i} | {where} | {cell} |")
     md = [f"# Text IDs: {slug}", "",
           f"Every piece of text in `videos/{slug}` has an ID: the card number, a letter, and a row "
@@ -257,7 +282,7 @@ def draw(data, out_dir):
     print(f"wrote {img}, {slug}.pdf ({len(pages)} pages) and {slug}.md", flush=True)
 
 
-def list_pages(data, by_card, shared, size, bg, headf, subf):
+def list_pages(titles, by_num, shared, size, bg, headf, subf):
     """Pages that list every ID and its words, card by card."""
     from PIL import Image, ImageDraw, ImageFont
 
@@ -279,16 +304,17 @@ def list_pages(data, by_card, shared, size, bg, headf, subf):
 
     entries = [("title", "Every text ID")]
     shared_rows = {}
-    for rows in by_card:
-        for i, body in rows:
+    for rows in by_num.values():
+        for i, body in rows.items():
             if i in shared:
                 shared_rows[i] = body
     if shared_rows:
         entries.append(("head", "On every card", ""))
         entries += [("row", i, b) for i, b in sorted(shared_rows.items(), key=lambda r: sort_key(r[0]))]
-    for k, (card, rows) in enumerate(zip(data["cards"], by_card)):
-        entries.append(("head", f"{k + 1}  {card['title']}", f"{mmss(card['start'])}\u2013{mmss(card['end'])}"))
-        entries += [("row", i, b) for i, b in sorted(rows, key=lambda r: sort_key(r[0])) if i not in shared]
+    for num, card in sorted(titles.items()):
+        entries.append(("head", f"{num}  {card['title']}", f"{mmss(card['start'])}\u2013{mmss(card['end'])}"))
+        rows = by_num.get(num, {})
+        entries += [("row", i, b) for i, b in sorted(rows.items(), key=lambda r: sort_key(r[0])) if i not in shared]
 
     pages, page, d, y = [], None, None, 0
     for e in entries:

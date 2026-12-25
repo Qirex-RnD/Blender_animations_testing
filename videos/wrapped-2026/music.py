@@ -2,8 +2,9 @@
 
 One bar is two seconds and every story card starts on a downbeat. The intro
 builds for a bar and drops at 2 s; whooshes lead into each new card; the
-top-artist card and the summary land on impacts after short build-ups. The
-minutes counter gets a rising zip and the listening-age roll gets ticks.
+top-venues card and the summary land on impacts after short build-ups. The
+hours counter gets a rising zip and the number-one-song reveal gets a roll of
+ticks.
 
 ``analyse`` gives per-frame loudness of the kick, bass and hats, so the
 graphics can move with the actual audio.
@@ -17,14 +18,14 @@ BAR = 4 * BEAT
 SIXTEENTH = BEAT / 4
 
 # Story cards: (name, start time). Each lasts until the next one starts.
-CARDS = [("intro", 0.0), ("minutes", 4.0), ("genres", 8.0), ("songs", 12.0),
-         ("artist", 18.0), ("age", 24.0), ("summary", 28.0)]
+CARDS = [("intro", 0.0), ("hours", 4.0), ("crew", 8.0), ("reactions", 12.0),
+         ("venues", 18.0), ("song", 24.0), ("summary", 28.0)]
 END = 34.0
 TIMES = {
     "drop": 2.0,              # intro drop: WRAPPED slams in
-    "count": (4.6, 6.0),      # minutes counter runs
-    "artist": 18.0,           # impact: trading card spins in
-    "age_roll": (24.7, 25.9),  # listening age rolls, then lands
+    "count": (4.6, 6.0),      # hours counter runs
+    "venues": 18.0,           # impact: trading card spins in
+    "reveal_roll": (24.7, 25.9),  # ticks build up to the number one song
     "summary": 28.0,          # impact: summary card
 }
 
@@ -37,9 +38,9 @@ HOOK = [(0, "E5", 2), (2, "G5", 2), (4, "A5", 3), (8, "G5", 2), (10, "E5", 2), (
         (16, "D5", 2), (18, "E5", 4), (24, "C5", 2), (26, "A4", 2), (28, "C5", 2), (30, "D5", 2)]
 
 
-def age_ticks():
-    """Times of the listening-age roll's ticks: fast at first, slowing to a stop."""
-    a0, a1 = TIMES["age_roll"]
+def roll_ticks():
+    """Times of the reveal roll's ticks: fast at first, slowing to a stop."""
+    a0, a1 = TIMES["reveal_roll"]
     ticks, tt, gap = [], a0, 0.035
     while tt < a1 - 0.05:
         ticks.append(tt)
@@ -56,7 +57,7 @@ def _kick_bars(bar):
     """Which beats of a bar have a kick (the build-ups drop it)."""
     if bar == 0:
         return []
-    if bar == 8:            # break before the top-artist card
+    if bar == 8:            # break before the top-venues card
         return [0, 1]
     if bar == 13:           # snare build before the summary
         return [0, 1, 2]
@@ -245,16 +246,16 @@ def _render(s, seconds):
         fx.add(crash(s, int(start)), start, 0.3)
     fx.add(riser(s, BAR - 0.25), TIMES["drop"] - BAR + 0.25, 0.25)
     fx.add(impact(s), TIMES["drop"], 0.6)
-    fx.add(riser(s, BAR), TIMES["artist"] - BAR, 0.3)
-    fx.add(impact(s), TIMES["artist"], 0.75)
+    fx.add(riser(s, BAR), TIMES["venues"] - BAR, 0.3)
+    fx.add(impact(s), TIMES["venues"], 0.75)
     fx.add(riser(s, BAR), TIMES["summary"] - BAR, 0.3)
     fx.add(impact(s), TIMES["summary"], 0.75)
     c0, c1 = TIMES["count"]
     fx.add(zip_up(s, c1 - c0), c0, 0.5)
     fx.add(ding(s, "E6"), c1, 0.6)
-    for tt in age_ticks():
+    for tt in roll_ticks():
         fx.add(tick(s), tt, 0.35)
-    fx.add(ding(s, "A5"), TIMES["age_roll"][1], 0.6)
+    fx.add(ding(s, "A5"), TIMES["reveal_roll"][1], 0.6)
 
     mix = s.reverb(music.buf, 1.4, mix=0.18) + drums.buf + s.reverb(fx.buf, 2.0, mix=0.25)
     return mix, {name: m.buf.mean(axis=1) for name, m in stems.items()}

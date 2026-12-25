@@ -155,6 +155,37 @@ class LineNode(Node):
         me.update()
 
 
+class SolidNode(Node):
+    """A 3D object with its own lighting. Workbench's flat light shades nothing, so
+    every face gets its colour darkened by how far it faces away from a fixed light,
+    worked out again each frame from the node's rotation (rx, then ry, then rot)."""
+
+    def __init__(self, kit, obj, mats, fills, normals, parent, layer, x, y, light, ambient):
+        super().__init__(kit, obj, None, parent, layer, x, y)
+        self.mats, self.fills, self.normals = mats, np.asarray(fills, float), np.asarray(normals, float)
+        light = np.asarray(light, float)
+        self.light = light / np.linalg.norm(light)
+        self.ambient = ambient
+
+    def _apply(self, parent_alpha=1.0):
+        super()._apply(parent_alpha)
+        o = self.obj
+        if o.hide_render:
+            return
+        o.scale = (self.sx, self.sy, self.sx)
+        cx, sx_ = math.cos(self.rx), math.sin(self.rx)
+        cy, sy_ = math.cos(self.ry), math.sin(self.ry)
+        cz, sz_ = math.cos(self.rot), math.sin(self.rot)
+        rx = np.array([[1, 0, 0], [0, cx, -sx_], [0, sx_, cx]])
+        ry = np.array([[cy, 0, sy_], [0, 1, 0], [-sy_, 0, cy]])
+        rz = np.array([[cz, -sz_, 0], [sz_, cz, 0], [0, 0, 1]])
+        n = self.normals @ (rz @ ry @ rx).T
+        shade = self.ambient + (1 - self.ambient) * np.clip(n @ self.light, 0.0, 1.0)
+        a = self.alpha * parent_alpha
+        for mat, f, k in zip(self.mats, self.fills, shade):
+            mat.diffuse_color = (f[0] * k, f[1] * k, f[2] * k, f[3] * a)
+
+
 def _ribbon(p, width, closed):
     """Left/right outline points of a thick polyline (mitred joins), interleaved."""
     if closed:
@@ -362,6 +393,55 @@ class Kit:
         img.pixels.foreach_set(np.ascontiguousarray(pixels, np.float32).ravel())
         return self.mesh(rounded_rect(w, h, radius), [range(len(rounded_rect(w, h, radius)))],
                          None, image=img, **kw)
+
+    def picture(self, path, w, h=None, **kw):
+        """A PNG file (with transparency) on a w x h card; h defaults to the picture's aspect."""
+        src = bpy.data.images.load(path)
+        pw, ph = src.size
+        px = np.empty(pw * ph * 4, np.float32)
+        src.pixels.foreach_get(px)
+        bpy.data.images.remove(src)
+        px = px.reshape(ph, pw, 4)
+        rgb = px[..., :3]
+        px[..., :3] = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)   # sRGB -> linear
+        return self.image(w, h if h is not None else w * ph / pw, px, **kw)
+
+    def solid(self, parts, light=(-0.4, 0.55, 0.75), ambient=0.45, parent=None, layer=0.0, x=0.0, y=0.0):
+        """A 3D object built from parts, each (vertices (x, y, z), faces, fill): fill is one
+        colour or one per face. Faces may wind either way; each part should be roughly
+        convex so its normals can be pointed outward. Turn it with rx, ry and rot. Put it
+        in a Kit.plane so it stays clear of the flat layers behind it."""
+        verts, faces, fills, normals = [], [], [], []
+        for pv, pf, pfill in parts:
+            pv = np.asarray(pv, float)
+            centre = pv.mean(axis=0)
+            fl = pfill if isinstance(pfill, list) else [pfill] * len(pf)
+            for f, fill in zip(pf, fl):
+                f = list(f)
+                q = pv[f]
+                n = np.zeros(3)
+                for i in range(len(q)):                   # Newell's method
+                    a, b = q[i], q[(i + 1) % len(q)]
+                    n += [(a[1] - b[1]) * (a[2] + b[2]), (a[2] - b[2]) * (a[0] + b[0]),
+                          (a[0] - b[0]) * (a[1] + b[1])]
+                n /= max(np.linalg.norm(n), 1e-12)
+                if np.dot(n, q.mean(axis=0) - centre) < 0:
+                    f, n = f[::-1], -n
+                faces.append([len(verts) + i for i in f])
+                normals.append(n)
+                fills.append(_rgba(fill))
+            verts.extend(pv.tolist())
+        me = bpy.data.meshes.new(self._name("solid"))
+        me.from_pydata(verts, [], faces)
+        mats = []
+        for fill in fills:
+            mat = self._material(fill)
+            me.materials.append(mat)
+            mats.append(mat)
+        me.polygons.foreach_set("material_index", np.arange(len(faces), dtype=np.int32))
+        me.update()
+        obj = self._link(bpy.data.objects.new(me.name, me))
+        return SolidNode(self, obj, mats, fills, normals, parent, layer, x, y, light, ambient)
 
     def text(self, body, size, fill, font="bold", align="LEFT", tracking=0.0, leading=1.0, **kw):
         """Text whose first baseline sits at y. align: LEFT, CENTER or RIGHT."""
