@@ -10,9 +10,7 @@ bars run along the top, and the topographic contour lines (this year's
 Wrapped motif) pulse with the kick drum of the actual soundtrack. Colour
 wipes lead from card to card.
 
-The summary card still shows the made-up listener of the first version (its
-artists are nods to this repo's earlier videos). Emoji pictures are Noto
-Emoji (see emoji/README.md).
+Emoji pictures are Noto Emoji (see emoji/README.md).
 """
 
 import importlib.util
@@ -75,14 +73,6 @@ REACTIONS = ["Dancing toddlers",
              "\u201cYou guys know the right kind\nof music for Farmer's Markets\u201d"]
 VENUES = ["Union Market", "Monroe Street Market", "H Street Market", "The living room"]
 
-# ------------------------------------------- the original listener (summary card)
-MINUTES = 52846
-SONGS = [("Funky Platform", "The Low-Poly Band", "sunset"),
-         ("Torii at Midnight", "Night Forest", "torii"),
-         ("Slap on the Downbeat", "Dance Interrupted", "halftone"),
-         ("Neon Tram", "Kiko Mirage", "grid"),
-         ("Paper Moons", "Juniper & the Echo", "moons")]
-ARTISTS = ["The Low-Poly Band", "Night Forest", "Dance Interrupted", "Kiko Mirage", "Juniper & the Echo"]
 
 NAMES = [c[0] for c in music.CARDS]
 START = dict(music.CARDS)
@@ -552,17 +542,22 @@ def build_summary(kit, c):
                                sun=(0.78, 0.62, 0.26, CREAM)), radius=0.35, parent=artwork)
     tag = text(kit, "2026", 1.25, CREAM, "display", -3.75, 2.85, p, 4, ident="7A")
     cols = []
-    for x, label, items, ids in ((-4.0, "Top Artists", ARTISTS, "7B 7C"),
-                                 (0.35, "Top Songs", [s[0] for s in SONGS], "7D 7E")):
+    crew = [name.replace("\n", "\n     ") for name, _, _ in CREW]       # indent a wrapped name's second line
+    for x, label, items, ids in ((-4.0, "Top Collaborators", crew, "7B 7C"),
+                                 (0.35, "Top Venues", VENUES, "7D 7E")):
         head_id, row_id = ids.split()
         cols.append(text(kit, label, 0.36, LIME, "bold", x, 1.8, p, 4, ident=head_id))
         for k, item in enumerate(items):
-            cols.append(text(kit, f"{k + 1}  {item}", 0.34, CREAM, "semibold", x, 1.18 - k * 0.55, p, 4, fit=4.1,
-                             ident=f"{row_id}{k + 1}"))
-    stats = [text(kit, "Minutes Listened", 0.34, LIME, "bold", -4.0, -1.95, p, 4, ident="7F"),
-             text(kit, f"{MINUTES:,}", 0.95, CREAM, "display", -4.0, -3.05, p, 4, ident="7G"),
-             text(kit, "Top Genre", 0.34, LIME, "bold", 0.35, -1.95, p, 4, ident="7H"),
-             text(kit, "Funk", 0.95, CREAM, "display", 0.35, -3.05, p, 4, ident="7I")]
+            two = "\n" in item
+            row = text(kit, f"{k + 1}  {item}", 0.34, CREAM, "semibold", x, 1.18 - k * 0.55, p, 4,
+                       fit=None if two else 4.05, leading=1.6 if two else 1.0, ident=f"{row_id}{k + 1}")
+            if item == "The living room":
+                emoji(kit, "couch.png", 0.42, parent=row, layer=1, x=kit.width(row) + 0.3, y=0.11)
+            cols.append(row)
+    stats = [text(kit, "Hours Performed", 0.34, LIME, "bold", -4.0, -1.95, p, 4, ident="7F"),
+             text(kit, str(HOURS), 0.95, CREAM, "display", -4.0, -3.05, p, 4, ident="7G"),
+             text(kit, "Farmer's Markets", 0.34, LIME, "bold", 0.35, -1.95, p, 4, ident="7H"),
+             text(kit, str(MARKETS), 0.95, CREAM, "display", 0.35, -3.05, p, 4, ident="7I")]
     rule = kit.rect(8.0, 0.03, color(CREAM, 0.3), parent=p, y=-3.95, layer=3)
     bye = centered(kit, "See you in 2027.", 0.7, CREAM, "display", 0.0, -5.1, p, 4, ident="7J")
     thanks = centered(kit, "Thanks for listening.", 0.38, color(CREAM, 0.75), "medium", 0.0, -5.95, p, 4, ident="7K")

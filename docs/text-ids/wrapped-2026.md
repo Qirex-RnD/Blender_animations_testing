@@ -52,22 +52,19 @@ For a version you can zoom, download [wrapped-2026.pdf](wrapped-2026.pdf): one c
 | 6B | 6 Number one song | ? |
 | 6C | 6 Number one song | (it was all / improvised) |
 | 7A | 7 Summary | 2026 |
-| 7B | 7 Summary | Top Artists |
-| 7C1 | 7 Summary | 1  The Low-Poly Band |
-| 7C2 | 7 Summary | 2  Night Forest |
-| 7C3 | 7 Summary | 3  Dance Interrupted |
-| 7C4 | 7 Summary | 4  Kiko Mirage |
-| 7C5 | 7 Summary | 5  Juniper & the Echo |
-| 7D | 7 Summary | Top Songs |
-| 7E1 | 7 Summary | 1  Funky Platform |
-| 7E2 | 7 Summary | 2  Torii at Midnight |
-| 7E3 | 7 Summary | 3  Slap on the Downbeat |
-| 7E4 | 7 Summary | 4  Neon Tram |
-| 7E5 | 7 Summary | 5  Paper Moons |
-| 7F | 7 Summary | Minutes Listened |
-| 7G | 7 Summary | 52,846 |
-| 7H | 7 Summary | Top Genre |
-| 7I | 7 Summary | Funk |
+| 7B | 7 Summary | Top Collaborators |
+| 7C1 | 7 Summary | 1  Alejandra |
+| 7C2 | 7 Summary | 2  Felipe |
+| 7C3 | 7 Summary | 3  Assorted friends /      and neighbors |
+| 7D | 7 Summary | Top Venues |
+| 7E1 | 7 Summary | 1  Union Market |
+| 7E2 | 7 Summary | 2  Monroe Street Market |
+| 7E3 | 7 Summary | 3  H Street Market |
+| 7E4 | 7 Summary | 4  The living room |
+| 7F | 7 Summary | Hours Performed |
+| 7G | 7 Summary | 34 |
+| 7H | 7 Summary | Farmer's Markets |
+| 7I | 7 Summary | 10 |
 | 7J | 7 Summary | See you in 2027. |
 | 7K | 7 Summary | Thanks for listening. |
 
