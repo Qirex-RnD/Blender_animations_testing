@@ -9,6 +9,9 @@ How the ball works: each punch meets the ball at the end of a real arm reach.
 The elastic then acts as a spring, so between two punches the ball swings out
 and back over half a sine wave, arriving where the next fist will be. When it
 is nearer than the elastic's resting length, the string goes slack and sags.
+
+On the beats in music.MISSES the fist goes wide and the ball lands on the
+person's nose: head snaps back, eyes screw shut, mouth opens.
 """
 
 import importlib.util
@@ -26,7 +29,7 @@ _spec.loader.exec_module(music)
 
 SETTINGS = {
     "title": "Kitchen Reflex Ball",
-    "seconds": 10,
+    "seconds": 11,
     "fps": 24,
     "resolution": (216, 384),
     "upscale": 5,
@@ -52,7 +55,7 @@ MAN_SOLO = [
     (0.5, (0.15, 0.3), (0.3, 1.1), 0.8),
     (0.1, (-0.2, -0.1), (-0.5, 0.1), 0.5),
     (-0.15, (0.1, 0.25), (0.1, 0.6), 0.5),
-    (-0.4, (-0.2, 0.0), (-0.7, 0.3), 0.8),
+    (-0.1, (0.45, 0.1), (-0.3, 0.0), 0.6),    # 5: misses, bonk
     (-0.3, (0.1, 0.45), (0.0, 1.3), 0.8),
     (0.1, (-0.1, 0.0), (0.2, 0.3), 0.8),
 ]
@@ -61,8 +64,8 @@ WOMAN_SOLO = [
     (-0.4, (-0.1, 0.1), (-0.8, 0.4), 0.75),
     (-0.5, (0.1, 0.3), (-0.2, 0.9), 0.5),
     (-0.15, (-0.15, 0.0), (0.4, 0.2), 0.5),
-    (0.2, (0.1, 0.2), (0.5, 0.6), 0.7),
-    (0.1, (-0.1, 0.4), (-0.1, 1.2), 0.95),
+    (0.0, (0.1, 0.2), (0.3, 0.1), 0.7),
+    (0.0, (0.5, 0.15), (-0.1, 0.0), 0.7),     # 6.5: misses, bonk
 ]
 UNISON = [
     (0.0, (0.15, 0.1), (0.0, 0.5), 0.85),      # 8
@@ -70,17 +73,18 @@ UNISON = [
     (0.55, (0.1, 0.2), (0.2, 0.7), 0.5),       # 10
     (0.4, (-0.05, 0.1), (0.3, 0.3), 0.5),      # 10.5
     (0.1, (0.1, 0.45), (0.0, 1.4), 0.85),      # 11  high
-    (-0.4, (-0.1, 0.05), (-0.8, 0.3), 0.8),    # 12  both turn to their right
-    (-0.55, (0.1, 0.1), (-0.5, 0.6), 0.8),     # 13
+    (-0.4, (-0.1, 0.05), (-0.8, 0.1), 0.8),    # 12  both turn to their right
+    (-0.2, (-0.5, 0.15), (0.0, 0.0), 0.6),     # 13  both miss: a double bonk
     (-0.4, (-0.1, 0.2), (0.0, 0.5), 0.5),      # 14  flurry
     (-0.15, (0.1, 0.1), (0.2, 0.3), 0.45),     # 14.5
     (0.1, (-0.1, 0.2), (-0.2, 0.5), 0.45),     # 15
     (0.2, (0.1, 0.1), (0.2, 0.4), 0.45),       # 15.5
     (0.1, (-0.05, 0.3), (0.0, 0.9), 0.85),     # 16
     (0.0, (0.1, 0.1), (0.5, 0.5), 0.8),        # 17
-    (0.0, (-0.05, 0.5), (0.0, 1.5), 1.0),      # 18  the big finish
+    (0.0, (-0.05, 0.5), (0.0, 0.9), 1.0),      # 18  the big finish
 ]
-ANGLES = {"man": MAN_SOLO + UNISON, "woman": WOMAN_SOLO + UNISON}
+ENCORE = [(0.0, (-0.5, 0.0), (0.0, 0.0), 0.35)]  # 19  the man alone: one last bonk
+ANGLES = {"man": MAN_SOLO + UNISON + ENCORE, "woman": WOMAN_SOLO + UNISON}
 
 
 # --------------------------------------------------------------- the people
@@ -97,6 +101,8 @@ class Boxer(Figure):
             metal=kit.material(f"{name} buckle", "#e6e8ee"),
             dark=kit.material(f"{name} dark", "#2a2630"),
             cap=kit.material(f"{name} cap", cap) if cap else None,
+            beard=kit.material(f"{name} beard", texture=kit.texture(    # thin: skin shows through
+                f"{name} beard", ["#432818", "#643e29", "#8c5b3b"], "fine", 16, seed=5)) if bald else None,
         )
         super().__init__(kit, name, **kw)
 
@@ -179,6 +185,7 @@ class Boxer(Figure):
     def _bald_head(self, b):
         """Bare scalp, a little cropped hair at the back and sides, short beard and moustache."""
         skin, hair, turn = self.m["skin"], self.m["hair"], (0, 0, math.pi / 8)
+        beard = self.has_kit["beard"]
         b.cylinder(radius=0.05, depth=0.09, segments=6, location=(0, 0, 0.045), material=skin)
         for r0, r1, z0, z1 in ((0.085, 0.105, 0.08, 0.32), (0.105, 0.088, 0.32, 0.365), (0.088, 0.045, 0.365, 0.395)):
             b.cylinder(radius=r0, radius_top=r1, depth=z1 - z0, segments=8, location=(0, 0, (z0 + z1) / 2),
@@ -188,13 +195,12 @@ class Boxer(Figure):
             b.box((0.042, 0.012, 0.01), (sx * 0.04, -0.1, 0.272), material=hair)
             b.box((0.02, 0.04, 0.06), (sx * 0.103, 0, 0.22), material=skin)                  # ear
             b.box((0.012, 0.07, 0.07), (sx * 0.095, 0.05, 0.25), material=hair)              # cropped sides
-            b.box((0.014, 0.045, 0.1), (sx * 0.089, -0.028, 0.155), material=hair)           # sideburn to jaw
-            b.box((0.014, 0.014, 0.05), (sx * 0.038, -0.1, 0.15), material=hair)
+            b.box((0.01, 0.026, 0.085), (sx * 0.0885, -0.026, 0.16), material=beard)         # sideburn to jaw
         b.box((0.15, 0.02, 0.09), (0, 0.1, 0.235), material=hair)
         b.box((0.024, 0.03, 0.045), (0, -0.105, 0.2), material=skin)                         # nose
-        b.cylinder(radius=0.09, radius_top=0.096, depth=0.062, segments=8, location=(0, -0.013, 0.107),
-                   rotation=turn, scale=(1, 1.1, 1), material=hair)                          # beard
-        b.box((0.082, 0.016, 0.017), (0, -0.101, 0.173), material=hair)                      # moustache
+        b.cylinder(radius=0.0865, radius_top=0.091, depth=0.045, segments=8, location=(0, -0.007, 0.104),
+                   rotation=turn, scale=(1, 1.1, 1), material=beard)                         # beard
+        b.box((0.066, 0.012, 0.011), (0, -0.099, 0.173), material=beard)                     # moustache
 
 
 # ---------------------------------------------------------- one performance
@@ -212,7 +218,9 @@ class Act:
             if yaw * self.spot.x > 0:                # turn less toward the edge of the picture
                 yaw *= 0.7
             self.hits.append(dict(t=beat * BEAT, side="R" if i % 2 == 0 else "L", yaw=yaw,
-                                  punch=punch, out=out, dist=dist))
+                                  punch=punch, out=out, dist=dist, miss=beat in music.MISSES[name]))
+            h = self.hits[-1]
+            h["swing"] = h["t"] - (0.07 if h["miss"] else 0)      # a miss swings too early
         self.first, self.last = self.hits[0]["t"], self.hits[-1]["t"]
 
         self.feet = Footwork(self.root, fig.stance(0.15, 0.2), pivot=True)
@@ -230,9 +238,13 @@ class Act:
             edge = 1 if self.spot.x > 0 else -1
             out.x = edge * max(-0.38, min(OUTWARD, 0.6 * out.x * edge))
             h["dir"] = out.normalized()
-            _, torso, _ = fig.body(self.pose(t))
+            _, torso, head = fig.body(self.pose(t, head=(0, 0, 0)))
             sh = fig.shoulder(torso, h["side"])
-            if h["punch"] is None:
+            if h["miss"]:                            # the ball gets through, onto the nose
+                h["arm"] = (turn @ Vector((h["punch"][0], -1, h["punch"][1]))).normalized()
+                h["wide"] = sh + h["arm"] * 0.52 * k
+                h["ball"] = head @ Vector((0, -0.118 * k - BALL_R, 0.195 * k))
+            elif h["punch"] is None:
                 h["ball"] = self.rest(t)
                 knuckles = h["dir"] * (BALL_R + 0.045 * k)
                 reach = h["ball"] - knuckles - sh     # if it hangs too far off, meet it a little nearer
@@ -257,13 +269,29 @@ class Act:
 
     def punch_amount(self, h, t):
         """0 on guard, 1 at contact: fast out, slower back."""
-        return smooth((t - h["t"] + 0.13) / 0.13) if t <= h["t"] else 1 - smooth((t - h["t"] - 0.045) / 0.2)
+        t -= h["swing"]
+        return smooth((t + 0.13) / 0.13) if t <= 0 else 1 - smooth((t - 0.045) / 0.2)
+
+    def knock(self, t):
+        """How far a ball to the face has knocked the head back: a sharp snap, then recovery."""
+        return max((smooth((t - h["t"]) / 0.06) * (1 - smooth((t - h["t"] - 0.12) / 0.33))
+                    for h in self.hits if h["miss"]), default=0.0)
+
+    def facing_ball(self, t):
+        """1 while the face is square on to an incoming miss, so the ball lands on the nose."""
+        return max((smooth((t - h["t"] + 0.17) / 0.14) * (1 - smooth((t - h["t"] - 0.12) / 0.33))
+                    for h in self.hits if h["miss"]), default=0.0)
+
+    def glance(self, t):
+        """After his last bonk she turns her head to look at him."""
+        return 0.75 * smooth((t - 9.75) / 0.3) if self.name == "woman" else 0.0
 
     def active(self, t):
         return smooth((t - self.first + 0.45) / 0.3) * (1 - smooth((t - self.last - 0.35) / 0.5))
 
-    def pose(self, t, head=(0.1, 0, 0)):
-        a = self.active(t)
+    def pose(self, t, head=None):
+        head = head or (0.1, 0, self.glance(t))
+        a, kn = self.active(t), self.knock(t)
         twist = low = up = 0.0
         for h in self.hits:
             p = self.punch_amount(h, t)
@@ -277,12 +305,12 @@ class Act:
         shift = 0.03 * math.sin(math.pi * beat) * a
         return Pose(
             self.root(t), self.feet.feet(t),
-            hip_drop=0.025 + a * (0.055 + 0.035 * bob * self.bounce) + 0.05 * low - 0.03 * up,
-            hip_shift=(shift, -0.03 * abs(twist), 0),
+            hip_drop=0.025 + a * (0.055 + 0.035 * bob * self.bounce) + 0.05 * low - 0.03 * up + 0.03 * kn,
+            hip_shift=(shift, -0.03 * abs(twist) + 0.05 * kn, 0),
             hips_rot=(0, 0, 0.2 * twist),
-            spine=(self.stoop + 0.1 * a + 0.05 * abs(twist) + 0.14 * low - 0.1 * up, -0.05 * twist,
+            spine=(self.stoop + 0.1 * a + 0.05 * abs(twist) + 0.14 * low - 0.1 * up - 0.24 * kn, -0.05 * twist,
                    0.38 * twist),
-            head=head,
+            head=head, mouth=1.6 * kn,
         )
 
     # -- ball ----------------------------------------------------------
@@ -319,7 +347,7 @@ class Act:
             n = self.hits[i + 1]
             end, span = n["ball"], n["t"] - h["t"]
         else:
-            end, span = self.rest(t), 1.1 * BEAT
+            end, span = self.rest(t), (0.9 if h["miss"] else 1.1) * BEAT
         u = (t - h["t"]) / span
         if u >= 1:                                    # after the finish: bob on the elastic
             tau = t - h["t"] - span
@@ -338,7 +366,8 @@ class Act:
         yaw = max(-0.6, min(0.6, 0.8 * math.atan2(d.x, max(-d.y, 0.15))))
         pitch = max(-0.45, min(0.4, -0.75 * math.atan2(d.z, math.hypot(d.x, d.y))))
         a = self.active(t)
-        pose.head = (0.1 + (pitch - 0.1) * (0.25 + 0.75 * a), 0, yaw * a)
+        w, kn = 1 - self.facing_ball(t), self.knock(t)
+        pose.head = ((0.1 + (pitch - 0.1) * (0.25 + 0.75 * a)) * w - 0.6 * kn, 0, yaw * a * w + self.glance(t))
         _, torso, head = fig.body(pose)
         t3 = torso.to_3x3()
 
@@ -353,12 +382,16 @@ class Act:
                 p = self.punch_amount(h, t)
                 if p > 0:
                     follow = 0.05 * smooth((t - h["t"]) / 0.045)
+                    if h["miss"]:
+                        hand = hand.lerp(h["wide"], p)
+                        continue
                     knuckles = h["ball"] - (h["arm"] if h["punch"] else h["dir"]) * (BALL_R + 0.045 * k)
                     wrist = knuckles - h["arm"] * WRIST_TO_FIST * k + h["dir"] * follow
                     hand = hand.lerp(wrist, p)
             pose.hands[side] = hand
             pose.poles[side] = sh + t3 @ (Vector((sx * 0.4, 0.1, -0.45)) * k)
         fig.apply(pose)
+        self.wince.matrix_world = head @ Matrix.Scale(k if kn > 0.25 else 1e-4, 4)
 
         self.ball_obj.matrix_world = Matrix.Translation(ball) @ euler((t * 9, t * 6, 0))
         self.string(head @ (ANCHOR * k), ball, self.over_brim(head, ball) if self.brim else None)
@@ -390,6 +423,13 @@ def add_act(kit, name, fig, ball_colours, shadow_m, **kw):
     b = kit.builder(f"{name} ball")
     b.ico(radius=BALL_R, subdivisions=2, smooth=True, material=kit.material(f"{name} ball", ball_colours))
     act.ball_obj = b.finish()
+    b = kit.builder(f"{name} wince")                  # eyes screwed shut: > <
+    for sx in (-1, 1):
+        b.box((0.052, 0.01, 0.036), (sx * 0.041, -0.1, 0.247), material=fig.m["skin"])
+        for dz in (-0.009, 0.009):
+            b.beam((sx * 0.024, -0.108, 0.247), (sx * 0.058, -0.108, 0.247 + 1.6 * dz), width=0.011,
+                   material=fig.m["eyes"])
+    act.wince = b.finish()
     m = kit.material(f"{name} string", "#231c2b", emit=True)
     act.string_objs = []
     for i in range(STRING_PARTS):

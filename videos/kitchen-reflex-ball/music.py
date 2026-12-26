@@ -4,6 +4,9 @@ HITS is the shared choreography: scene.py reads it, so every punch you see
 lands with a rubbery thwack here. For the first two bars the man and the woman
 punch to their own rhythms (the band is sparse); from beat 8 they are in
 unison and the full kit comes in. They finish together on beat 18.
+
+MISSES are the beats where a swing misses and the ball bonks its owner in the
+face instead; the last one catches the man out just after the big finish.
 """
 
 import numpy as np
@@ -14,9 +17,10 @@ BEAT = 60 / BPM            # 12 frames at 24 fps, so punches land exactly on fra
 # Beats on which each person's fist meets the ball. Fists alternate: right first.
 UNISON = [8, 9, 10, 10.5, 11, 12, 13, 14, 14.5, 15, 15.5, 16, 17, 18]
 HITS = {
-    "man": [1, 2, 3, 4, 4.5, 5, 6, 7] + UNISON,
+    "man": [1, 2, 3, 4, 4.5, 5, 6, 7] + UNISON + [19],
     "woman": [2.5, 3.5, 4.5, 5, 5.5, 6.5] + UNISON,
 }
+MISSES = {"man": [5, 13, 19], "woman": [6.5, 13]}
 UNISON_BEAT, FINAL_BEAT = UNISON[0], UNISON[-1]
 
 CHORDS = [("F2", "A3", "C4", "E4"), ("D2", "F3", "A3", "C4"), ("G2", "A#3", "D4", "F4"),
@@ -72,6 +76,27 @@ def thwack(s, pitch, seed):
     return 0.8 * slap + body
 
 
+def bonk(s, pitch, seed):
+    """Rubber ball meets face: a round, hollow knock with a wobble and a small slap."""
+    d = 0.4
+    t = tvec(s, d)
+    f = pitch * (1 + 1.2 * np.exp(-t / 0.02)) * (1 + 0.05 * np.sin(2 * np.pi * 13 * t))
+    knock = s.sine(f, d) * np.exp(-t / 0.1) + 0.4 * s.sine(f * 2.7, d) * np.exp(-t / 0.03)
+    return knock + 0.5 * s.bandpass(s.noise(d, seed), 500, 2500) * np.exp(-t / 0.012)
+
+
+def whiff(s):
+    """A fist going past the ball."""
+    d = 0.16
+    return s.bandpass(s.noise(d, 81), 600, 2600) * np.sin(np.pi * tvec(s, d) / d) ** 2
+
+
+def womp(s, note, d):
+    """Sad little trombone note, sliding down."""
+    f = s.hz(note) * (1 - 0.06 * np.linspace(0, 1, s.samples(d)) ** 2)
+    return s.lowpass(s.saw(f, d), 900) * s.adsr(d, 0.03, 0.2, 0.7, 0.12)
+
+
 def twang(s, pitch, d):
     """The elastic stretching out and snapping back: pitch rises, then falls."""
     t = tvec(s, d)
@@ -109,8 +134,15 @@ def compose(s, seconds):
         hits = HITS[who]
         for i, beat in enumerate(hits):
             gap = (hits[i + 1] - beat if i + 1 < len(hits) else 1.2) * BEAT
-            room.add(thwack(s, pitch, 60 + i % 5), beat * BEAT, 0.62, pan=pan)
+            if beat in MISSES[who]:
+                room.add(whiff(s), beat * BEAT - 0.14, 0.3, pan=pan)
+                room.add(bonk(s, pitch * 0.8, 70 + i % 5), beat * BEAT, 0.85, pan=pan * 0.6)
+            else:
+                room.add(thwack(s, pitch, 60 + i % 5), beat * BEAT, 0.62, pan=pan)
             dry.add(twang(s, pitch * 1.5, gap * 0.9), beat * BEAT + 0.02, 0.05, pan=pan)
+
+    room.add(womp(s, "C3", 0.3), 20 * BEAT, 0.3)
+    room.add(womp(s, "B2", 0.55), 20.75 * BEAT, 0.3)
 
     song = s.Mix(seconds)
     song.add(dry.buf)
