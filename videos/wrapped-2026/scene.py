@@ -2,10 +2,11 @@
 service's year-end "Wrapped" stories, here for VitaminSounds, a band playing
 farmers markets.
 
-Seven story cards cut on downbeats of the soundtrack (see music.CARDS):
+Eight story cards cut on downbeats of the soundtrack (see music.CARDS):
 intro, hours performed, top collaborators, top audience reactions (with a
 dancing grandma and a vendor's low-poly head grooving in 3D), a top-venues
-trading card, the number one song and a shareable summary. Story progress
+trading card, the number one song, a shareable summary and a "2027 is
+loading" teaser that ends on a QR code to the band's Mixcloud page. Story progress
 bars run along the top, and the topographic contour lines (this year's
 Wrapped motif) pulse with the kick drum of the actual soundtrack. Colour
 wipes lead from card to card.
@@ -59,7 +60,7 @@ ORANGE, BLUE, YELLOW, GREY = "#ff6b2c", "#2f4cff", "#ffd23f", "#a9a6b3"
 
 # card: (background, colour of the progress bars and brand on top of it)
 STYLE = {"intro": (DEEP, CREAM), "hours": (PINK, INK), "crew": (LIME, INK), "reactions": (INK, CREAM),
-         "venues": (BLUE, CREAM), "song": (ORANGE, INK), "summary": (PURPLE, CREAM)}
+         "venues": (BLUE, CREAM), "song": (ORANGE, INK), "summary": (PURPLE, CREAM), "teaser": (DEEP, CREAM)}
 
 # --------------------------------------------------------------- the band's year
 HOURS, MARKETS = 34, 10
@@ -72,6 +73,12 @@ REACTIONS = ["Dancing toddlers",
              "Vendors vibin'",                                       # + a grooving low-poly head
              "\u201cYou guys know the right kind\nof music for Farmer's Markets\u201d"]
 VENUES = ["Union Market", "Monroe Street Market", "H Street Market", "The living room"]
+TEASER = [("New recordings", "mic.png", "To be published online, with\nplatform and other details TBD"),
+          ("More gigs", "pin.png", "More markets, more living rooms\nand new venues altogether"),
+          ("New web presence", "globe.png", "Find us on Mixcloud")]
+# The Mixcloud profile; qr-mixcloud.txt holds its QR code (the share link's ?utm_... tracking
+# part is left off: it opens the same page and would make the code twice as dense).
+MIXCLOUD = "https://www.mixcloud.com/VitaminSounds/"
 
 
 NAMES = [c[0] for c in music.CARDS]
@@ -559,8 +566,7 @@ def build_summary(kit, c):
              text(kit, "Farmer's Markets", 0.34, LIME, "bold", 0.35, -1.95, p, 4, ident="7H"),
              text(kit, str(MARKETS), 0.95, CREAM, "display", 0.35, -3.05, p, 4, ident="7I")]
     rule = kit.rect(8.0, 0.03, color(CREAM, 0.3), parent=p, y=-3.95, layer=3)
-    bye = centered(kit, "See you in 2027.", 0.7, CREAM, "display", 0.0, -5.1, p, 4, ident="7J")
-    thanks = centered(kit, "Thanks for listening.", 0.38, color(CREAM, 0.75), "medium", 0.0, -5.95, p, 4, ident="7K")
+    thanks = centered(kit, "Thanks for listening.", 0.62, CREAM, "display", 0.0, -5.3, p, 4, fit=7.6, ident="7J")
     sparks = [sparkle(kit, 3.7, -6.6, 0.4, LIME, p), sparkle(kit, -3.6, -6.9, 0.28, CREAM, p)]
     s0 = c.start
 
@@ -574,16 +580,86 @@ def build_summary(kit, c):
         for k, node in enumerate(stats):
             rise(node, t, s0 + 1.4 + 0.12 * k, dy=0.35)
         rule.alpha = progress(t, s0 + 1.8, s0 + 2.1) * 1.0
-        rise(bye, t, s0 + 2.6)
-        rise(thanks, t, s0 + 3.0)
+        rise(thanks, t, s0 + 2.6)
         for s in sparks:
             twinkle(s, t, lv["kick"])
             s.alpha = progress(t, s0 + 2.6, s0 + 2.9)
     c.update = update
 
 
+def qr_image(path, module_px=8, quiet=3, ink=INK, paper=CREAM):
+    """Pixels for a QR code stored as rows of 0/1 (dark = 1; '#' lines are comments), with a
+    quiet zone of `quiet` modules. Each module is a block of pixels, so the code stays sharp."""
+    with open(path) as f:
+        rows = [ln.strip() for ln in f if ln.strip() and not ln.startswith("#")]
+    dark = np.pad(np.array([[ch == "1" for ch in r] for r in rows]), quiet)
+    dark = np.kron(dark[::-1], np.ones((module_px, module_px), bool))     # image rows run bottom to top
+    return np.where(dark[..., None], np.array(color(ink), np.float32), np.array(color(paper), np.float32))
+
+
+def build_teaser(kit, c):
+    p = c.root
+    lines = Contours(kit, 4.3, -7.3, 9, 0.5, 0.48, 0.045, "#35257f", p, seed=21)
+    title = centered(kit, "2027 is loading...", 1.0, CREAM, "display", 0.0, 5.75, p, 4, fit=7.8, ident="8A")
+    track = kit.rect(7.6, 0.42, color(CREAM, 0.16), radius=0.21, parent=p, y=4.25, layer=3)
+    fill = bar(kit, 7.6, 0.42, LIME, -3.8, 4.25, p, 4)
+    pct = centered(kit, "0%", 0.5, LIME, "display", 3.2, 4.95, p, 4, ident="8B")
+    rows = []
+    for i, (head, emo, sub) in enumerate(TEASER):
+        y = 2.75 - i * 1.95
+        g = kit.group(0.0, y, layer=4, parent=p)
+        g.bx, g.by = 0.0, y
+        kit.rect(0.62, 0.62, color(CREAM, 0.22), radius=0.14, parent=g, x=-3.55, y=0.24, layer=0)
+        tick = kit.group(-3.55, 0.24, layer=1, parent=g)
+        kit.rect(0.62, 0.62, LIME, radius=0.14, parent=tick)
+        kit.line([(-0.17, 0.01), (-0.05, -0.12), (0.18, 0.14)], 0.085, INK, parent=tick, layer=1)
+        name = text(kit, head, 0.56, CREAM, "bold", -2.85, 0.08, g, 2, ident=f"8C{i + 1}")
+        emoji(kit, emo, 0.58, parent=g, layer=2, x=-2.85 + kit.width(name) + 0.47, y=0.29)
+        text(kit, sub, 0.39, color(CREAM, 0.72), "semibold", -2.85, -0.52, g, 2, leading=1.12, fit=7.1,
+             ident=f"8D{i + 1}")
+        rows.append((g, tick))
+    qr = kit.group(-2.2, -4.45, layer=4, parent=p)
+    kit.rect(3.0, 3.0, CREAM, radius=0.22, parent=qr, layer=0)
+    qr_path = os.path.join(_here, "qr-mixcloud.txt")
+    with open(qr_path) as f:
+        assert MIXCLOUD in f.readline(), "qr-mixcloud.txt holds a different address from MIXCLOUD"
+    kit.image(2.7, 2.7, qr_image(qr_path), parent=qr, layer=1)
+    qr.bx, qr.by = -2.2, -4.45
+    scan = text(kit, "Scan to listen", 0.44, LIME, "bold", -0.35, -3.75, p, 4, ident="8E")
+    url = text(kit, "mixcloud.com/\nVitaminSounds", 0.42, CREAM, "semibold", -0.35, -4.45, p, 4, leading=1.15,
+               ident="8F")
+    bye = centered(kit, "See you in 2027.", 0.72, CREAM, "display", 0.0, -6.75, p, 4, fit=7.6, ident="8G")
+    sparks = [sparkle(kit, 3.8, -2.4, 0.32, LIME, p), sparkle(kit, -3.95, -6.1, 0.24, CREAM, p)]
+    l0, l1 = music.TIMES["loading"]
+    checks = [l0 + (j + 1) * (l1 - l0) / 3 for j in range(3)]      # one item ticked off per third
+    s0 = c.start
+
+    def update(t, lv):
+        lines.update(t, lv["kick"], progress(t, s0, s0 + 1.2))
+        rise(title, t, s0 + 0.15)
+        show = progress(t, s0 + 0.35, s0 + 0.65)
+        u = progress(t, l0, l1)
+        track.alpha = fill.alpha = pct.alpha = show
+        fill.sx = max(u, 0.001)
+        pct.text.body = f"{int(100 * u)}%"
+        pct.scale = 1 + 0.25 * pulse(t, [l1], 0.2)
+        for i, (g, tick) in enumerate(rows):
+            ti = s0 + 0.6 + 0.3 * i
+            slide(g, t, ti, dx=-1.2, dur=0.5)
+            g.alpha = progress(t, ti, ti + 0.25) * (0.5 + 0.5 * progress(t, checks[i], checks[i] + 0.2))
+            pop(tick, t, checks[i], 0.4)
+        pop(qr, t, l1 + 0.1, 0.55, s0=0.4)
+        rise(scan, t, l1 + 0.35)
+        rise(url, t, l1 + 0.5)
+        rise(bye, t, l1 + 1.0)
+        for sp in sparks:
+            twinkle(sp, t, lv["kick"])
+            sp.alpha = progress(t, l1, l1 + 0.3)
+    c.update = update
+
+
 BUILDERS = {"intro": build_intro, "hours": build_hours, "crew": build_crew, "reactions": build_reactions,
-            "venues": build_venues, "song": build_song, "summary": build_summary}
+            "venues": build_venues, "song": build_song, "summary": build_summary, "teaser": build_teaser}
 
 
 # ------------------------------------------------------- top bar and wipes
@@ -622,8 +698,8 @@ def update_ui(ui, t, lv, idx):
         e.sx = 0.12 + 0.3 * levels[k]
 
 
-WIPES = ["circle", "bars", "circle", "slant", "bars", "circle"]
-ORIGINS = [(3.8, -7.0), None, (-3.8, 7.2), None, None, (0.0, -8.5)]
+WIPES = ["circle", "bars", "circle", "slant", "bars", "circle", "slant"]
+ORIGINS = [(3.8, -7.0), None, (-3.8, 7.2), None, None, (0.0, -8.5), None]
 
 
 def build_wipes(kit):
@@ -668,7 +744,7 @@ def update_wipes(wipes, t):
 # them on one still per card into docs/text-ids/.
 # (card title, card start, card end, moment the still is taken[, caption])
 _TITLES = {"intro": "Intro", "hours": "Hours performed", "crew": "Collaborators", "reactions": "Audience reactions",
-           "venues": "Top venues", "song": "Number one song", "summary": "Summary"}
+           "venues": "Top venues", "song": "Number one song", "summary": "Summary", "teaser": "Coming in 2027"}
 TEXT_ID_STILLS = [(_TITLES[n], START[n], END[n], END[n] - (2.0 if n == "summary" else 0.6)) for n in NAMES]
 # the ? (6B) and the answer (6C) are never on screen together: show card 6 twice
 _k = NAMES.index("song")
@@ -676,7 +752,8 @@ TEXT_ID_STILLS[_k:_k + 1] = [(_TITLES["song"], START["song"], END["song"], music
                               "before reveal"),
                              (_TITLES["song"], START["song"], END["song"], END["song"] - 0.6, "after reveal")]
 TEXT_ID_NOTES = ["2B counts up from 0.", "6B jolts with the drumroll, then 6C replaces it.",
-                 "The 4B1/4C1 row is highlighted."]
+                 "The 4B1/4C1 row is highlighted.",
+                 "8B counts up to 100%; each 8C/8D row is ticked off as the bar passes it."]
 
 
 # ---------------------------------------------------------------- entry points

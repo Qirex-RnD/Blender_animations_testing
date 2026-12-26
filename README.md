@@ -13,7 +13,7 @@ machine every time scripts are pushed.
 2. Go to **Actions** → **Render videos** to watch a render run. A 10-second
    PS1 clip takes about 1–2 minutes from push to finished video. Motion
    graphics render at full 1080×1920 and take about a second per frame, so the
-   42-second Wrapped video takes about 25 minutes.
+   52-second Wrapped video takes about 30 minutes.
 3. When the run finishes, open **Releases** (on the repo's main page). Each
    render is its own release, newest first. Tap the `.mp4` file to play or
    download it.
@@ -39,6 +39,7 @@ video folder name (or `all`), or leave it empty to render the newest video.
 | `.github/workflows/render.yml` | The GitHub Action: installs Blender 4.5 LTS and ffmpeg, renders, publishes. |
 | `videos/<name>/scene.py` | One video's scene: settings, `build(kit)`, and `on_frame(kit, frame, t)` for animation. |
 | `videos/<name>/music.py` | That video's soundtrack: `compose(synth, seconds)`. |
+| `videos/<name>/release-notes.md` | Optional: shown at the top of that video's Release notes (links and the like). |
 | `ps1kit/kit.py` | The PS1 look: vertex lighting and fog, wobbly vertex snapping, warped textures, low resolution, 15-bit colour with dithering. |
 | `ps1kit/figure.py` | Low-poly people: rigid body parts posed with simple IK, and footwork that keeps feet planted. |
 | `ps1kit/synth.py` | A small numpy synthesiser: oscillators, envelopes, filters, echo, reverb. Both kinds of video use it. |

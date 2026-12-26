@@ -137,10 +137,15 @@ jobs:
           if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then tag="${tag}.${GITHUB_RUN_ATTEMPT}"; fi
           title=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['title'])" "out/$VIDEO/info.json")
           mp4="out/$VIDEO/$VIDEO.mp4"
+          notes="Rendered from commit ${GITHUB_SHA::7} on branch ${GITHUB_REF_NAME}. Tap ${VIDEO}.mp4 below to play or download it."
+          # a video can add its own notes (links and the like) on top: videos/<name>/release-notes.md
+          if [ -f "videos/$VIDEO/release-notes.md" ]; then
+            notes="$(cat "videos/$VIDEO/release-notes.md")"$'\n\n'"$notes"
+          fi
           gh release create "$tag" "$mp4" \
             --target "$GITHUB_SHA" \
             --title "$title (render #$GITHUB_RUN_NUMBER)" \
-            --notes "Rendered from commit ${GITHUB_SHA::7} on branch ${GITHUB_REF_NAME}. Tap ${VIDEO}.mp4 below to play or download it."
+            --notes "$notes"
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$VIDEO.mp4"
           page="https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
           {

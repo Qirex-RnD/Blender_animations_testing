@@ -9,7 +9,9 @@ plays filtered keys for a bar and drops at 2.5 s. Before the top-venues card
 the beat cuts out under a long scratch and slams back in on an impact; under
 the number-one-song drumroll only the keys play, and the beat returns with
 the reveal; a snare fill leads into the summary. The hours counter gets a
-rising zip and the reveal gets a roll of ticks.
+rising zip and the reveal gets a roll of ticks. On the 2027 teaser a zip and
+three rising dings follow its loading bar, the hook comes back at 100%, and
+the song ends with a stop on beat 3 and one last ringing chord.
 
 ``analyse`` gives per-frame loudness of the kick, bass and hats, so the
 graphics can move with the actual audio.
@@ -25,8 +27,8 @@ SWING = 0.6               # where the off sixteenth of each eighth lands (0.5 is
 
 # Story cards: (name, start time), each on a downbeat. Each lasts until the next one starts.
 CARDS = [(name, bar * BAR) for name, bar in (("intro", 0), ("hours", 2), ("crew", 4), ("reactions", 6),
-                                              ("venues", 9), ("song", 12), ("summary", 14))]
-END = 17 * BAR
+                                              ("venues", 9), ("song", 12), ("summary", 14), ("teaser", 17))]
+END = 21 * BAR
 _AT = dict(CARDS)
 TIMES = {
     "drop": BAR,                                                         # intro drop: WRAPPED slams in
@@ -34,6 +36,7 @@ TIMES = {
     "venues": _AT["venues"],                                             # impact: trading card spins in
     "reveal_roll": (_AT["song"] + 1.25 * BEAT, _AT["song"] + 4 * BEAT),  # ticks, then the reveal
     "summary": _AT["summary"],                                           # impact: summary card
+    "loading": (_AT["teaser"] + 2 * BEAT, _AT["teaser"] + 8 * BEAT),     # 2027 loading bar fills
 }
 
 # A dorian funk vamp, four bars: per bar, (sixteenth where a chord starts, (bass root, keys voicing))
@@ -59,11 +62,11 @@ COMP = [(0, 6, 1.0), (7, 2, 0.6), (10, 5, 0.85)]
 # Clavinet: (sixteenth, velocity, muted)
 CLAV = [(2, 1.0, False), (3, 0.6, True), (5, 0.5, True), (6, 0.9, False), (9, 0.5, True),
         (10, 0.9, False), (11, 0.5, True), (14, 0.8, False)]
-CLAV_BARS = {4, 5, 9, 10, 11, 13, 14, 15, 16}
+CLAV_BARS = {4, 5, 9, 10, 11, 13, 14, 15, 16, 17, 18, 19}
 # Whistle hook (A minor pentatonic), two bars from each start bar: (sixteenth, note, length)
 HOOK = [(0, "A5", 3), (3, "C6", 3), (6, "A5", 2), (8, "G5", 4), (12, "E5", 4),
         (16, "G5", 3), (19, "A5", 3), (22, "G5", 2), (24, "E5", 3), (27, "D5", 2), (29, "E5", 3)]
-HOOK_BARS = (6, 10, 14)
+HOOK_BARS = (6, 10, 14, 18)
 
 
 def at16(pos):
@@ -254,15 +257,17 @@ def _render(s, seconds):
             stems[stem].add(x, at, gain)
         return at
 
+    last = _bars() - 1
     for bar in range(_bars()):
         loop = PROG[bar % 4]
 
         def chord_at(pos):
             return [c for p, c in loop if p <= pos][-1]
 
-        # drums: none in the intro or under the drumroll; the break before the venues stops at beat 3
+        # drums: none in the intro or under the drumroll; the break before the venues and the last
+        # bar stop at beat 3
         if bar >= 1 and bar != 12:
-            cut = 8 if bar == 8 else 16
+            cut = 8 if bar == 8 else 7 if bar == last else 16      # (clear of the final hit)
             ab = bar % 2
             fill = bar == 13                    # snare fill into the summary on beat 4
             for p in KICKS[ab]:
@@ -293,7 +298,7 @@ def _render(s, seconds):
         if bar >= 1 and bar != 12:
             nxt = midi(PROG[(bar + 1) % 4][0][1][0])
             for pos, iv, ln, vel in BASS[bar % 4]:
-                if bar == 8 and pos >= 8:
+                if bar in (8, last) and pos >= 8:
                     break
                 root = midi(chord_at(pos)[0])
                 note = nxt - 2 if iv == "a" else nxt - 1 if iv == "b" else root + iv
@@ -302,12 +307,19 @@ def _render(s, seconds):
                 hit(music, x, bar, pos, 0.62, stem="bass")
         if bar == 12:                           # under the drumroll: one held root
             hit(music, bass(s, midi(chord_at(0)[0]), 0.97 * BAR, 0.7), bar, 0, 0.5, stem="bass")
+        if bar == last:                         # the final hit on beat 3, left to ring
+            kicks.append(hit(drums, k, bar, 8, 0.95, stem="kick"))
+            hit(drums, crash(s, 21), bar, 8, 0.35)
+            hit(music, bass(s, midi(AM9[0]), 2 * BEAT, 1.0), bar, 8, 0.62, stem="bass")
+            hit(music, rhodes(s, AM9[1], 2 * BEAT, 0.9), bar, 8, 0.5, -0.1)
 
         # electric piano: comps all song; filtered in the intro; one held chord under the drumroll
         if bar == 12:
             hit(music, rhodes(s, chord_at(0)[1], BAR, 0.8), bar, 0, 0.8, -0.1)
         else:
             for pos, ln, vel in COMP:
+                if bar == last and pos + ln > 8:
+                    continue
                 x = rhodes(s, chord_at(pos)[1], ln * SIXTEENTH, vel)
                 if bar == 0:
                     hit(music, s.lowpass(x, 1400), bar, pos, 0.8, -0.1)
@@ -327,7 +339,7 @@ def _render(s, seconds):
         if bar in HOOK_BARS:
             phrase = [(at16(p), nt, ln * SIXTEENTH) for p, nt, ln in HOOK]
             hit(lead, whistle(s, phrase, 2 * BAR), bar, 0, 0.2, 0.1)
-        if bar == _bars() - 1:
+        if bar == last:
             hit(lead, whistle(s, [(0.0, "A5", BAR)], BAR), bar, 0, 0.2, 0.1)
 
     # side-chain: duck the music a little under each kick
@@ -344,8 +356,8 @@ def _render(s, seconds):
     for name, start in CARDS[1:]:
         fx.add(crash(s, int(start)), start, 0.22)
     fx.add(scratch(s, BEAT, 4, seed=1), TIMES["drop"] - BEAT, 0.4)
-    for i, name in enumerate(("hours", "crew", "reactions", "song")):
-        fx.add(scratch(s, BEAT, (4, 6, 4, 6)[i], seed=2 + i, cuts=i % 2 == 1), _AT[name] - BEAT, 0.32)
+    for i, name in enumerate(("hours", "crew", "reactions", "song", "teaser")):
+        fx.add(scratch(s, BEAT, (4, 6, 4, 6, 4)[i], seed=2 + i, cuts=i % 2 == 1), _AT[name] - BEAT, 0.32)
     fx.add(scratch(s, 2 * BEAT, 8, seed=7, cuts=True), TIMES["venues"] - 2 * BEAT, 0.4)
     fx.add(impact(s), TIMES["drop"], 0.6)
     fx.add(impact(s), TIMES["venues"], 0.75)
@@ -356,6 +368,10 @@ def _render(s, seconds):
     for tt in roll_ticks():
         fx.add(tick(s), tt, 0.35)
     fx.add(ding(s, "A5"), TIMES["reveal_roll"][1], 0.6)
+    l0, l1 = TIMES["loading"]
+    fx.add(zip_up(s, l1 - l0), l0, 0.25)
+    for j, note in enumerate(("C6", "E6", "A6")):           # one ding per item ticked off
+        fx.add(ding(s, note), l0 + (j + 1) * (l1 - l0) / 3, 0.45)
 
     mix = (s.reverb(music.buf, 1.2, mix=0.14) + s.reverb(lead.buf, 1.8, mix=0.25) + drums.buf
            + s.reverb(fx.buf, 2.0, mix=0.22))

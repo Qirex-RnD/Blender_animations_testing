@@ -65,10 +65,20 @@ For a version you can zoom, download [wrapped-2026.pdf](wrapped-2026.pdf): one c
 | 7G | 7 Summary | 34 |
 | 7H | 7 Summary | Farmer's Markets |
 | 7I | 7 Summary | 10 |
-| 7J | 7 Summary | See you in 2027. |
-| 7K | 7 Summary | Thanks for listening. |
+| 7J | 7 Summary | Thanks for listening. |
+| 8A | 8 Coming in 2027 | 2027 is loading... |
+| 8B | 8 Coming in 2027 | 100% |
+| 8C1 | 8 Coming in 2027 | New recordings |
+| 8C2 | 8 Coming in 2027 | More gigs |
+| 8C3 | 8 Coming in 2027 | New web presence |
+| 8D1 | 8 Coming in 2027 | To be published online, with / platform and other details TBD |
+| 8D2 | 8 Coming in 2027 | More markets, more living rooms / and new venues altogether |
+| 8D3 | 8 Coming in 2027 | Find us on Mixcloud |
+| 8E | 8 Coming in 2027 | Scan to listen |
+| 8F | 8 Coming in 2027 | mixcloud.com/ / VitaminSounds |
+| 8G | 8 Coming in 2027 | See you in 2027. |
 
-Moving text: 2B counts up from 0. 6B jolts with the drumroll, then 6C replaces it. The 4B1/4C1 row is highlighted.
+Moving text: 2B counts up from 0. 6B jolts with the drumroll, then 6C replaces it. The 4B1/4C1 row is highlighted. 8B counts up to 100%; each 8C/8D row is ticked off as the bar passes it.
 
 Made by `tools/text_ids.py` from the IDs in `videos/wrapped-2026/scene.py`. Run it again after changing any text:
 
