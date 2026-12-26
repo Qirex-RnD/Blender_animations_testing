@@ -40,6 +40,7 @@ STRING_PARTS = 9
 STRING_LEN = 0.84                          # at rest, forehead to waist (base figure height)
 ANCHOR = Vector((0, -0.15, 0.305))         # ring on the front of the head belt, in head space
 WRIST_TO_FIST = 0.055
+BRIM_Y, BRIM_RX, BRIM_RY, BRIM_Z = -0.1, 0.105, 0.125, 0.283   # her cap's brim, an ellipse in head space
 SPOTS = {"man": Vector((0.45, 0.12, 0)), "woman": Vector((-0.45, -0.08, 0))}
 OUTWARD = -0.05                            # how far off to their own side balls may fly (keeps them in frame)
 
@@ -86,8 +87,8 @@ ANGLES = {"man": MAN_SOLO + UNISON, "woman": WOMAN_SOLO + UNISON}
 class Boxer(Figure):
     """A Figure in sweatpants and trainers, with fists and a canvas belt around the head."""
 
-    def __init__(self, kit, name, pants, stripe, elder=False, **kw):
-        self.elder = elder
+    def __init__(self, kit, name, pants, stripe, cap=None, bald=False, **kw):
+        self.bald = bald
         self.has_kit = dict(
             pants=kit.material(f"{name} pants", texture=kit.texture(f"{name} pants", pants, "fine", 16)),
             stripe=kit.material(f"{name} stripe", stripe),
@@ -95,6 +96,7 @@ class Boxer(Figure):
                 f"{name} canvas", ["#a08650", "#c9ae74", "#e3cd98"], "checker", 16)),
             metal=kit.material(f"{name} buckle", "#e6e8ee"),
             dark=kit.material(f"{name} dark", "#2a2630"),
+            cap=kit.material(f"{name} cap", cap) if cap else None,
         )
         super().__init__(kit, name, **kw)
 
@@ -108,7 +110,8 @@ class Boxer(Figure):
         extra = getattr(self, "_add_" + kind, None)
 
         def both(b):
-            if kind not in ("torso", "pelvis"):    # those two are drawn from scratch here
+            # torso and pelvis are drawn from scratch here, and so is a bald head
+            if kind not in ("torso", "pelvis") and not (kind == "head" and self.bald):
                 fn(b)
             if extra:
                 extra(b, sx)
@@ -155,27 +158,43 @@ class Boxer(Figure):
 
     def _add_head(self, b, sx):
         h, m = self.has_kit, self.m
-        if self.elder:
-            b.ico(radius=0.078, subdivisions=1, location=(0, 0.1, 0.4), material=m["hair"])   # bun
-            for s in (-1, 1):
-                b.box((0.03, 0.1, 0.11), (s * 0.1, 0.045, 0.24), material=m["hair"])
-                # round-ish glasses, and a crease beside the mouth
-                for dx, dz, w, t in ((0, 0.021, 0.056, 0.009), (0, -0.021, 0.056, 0.009),
-                                     (0.026, 0, 0.009, 0.045), (-0.026, 0, 0.009, 0.045)):
-                    b.box((w, 0.01, t), (s * 0.042 + dx, -0.112, 0.243 + dz), material=h["dark"])
-                b.box((0.008, 0.11, 0.009), (s * 0.1, -0.06, 0.25), material=h["dark"])
-                b.box((0.007, 0.01, 0.035), (s * 0.04, -0.094, 0.165), rotation=(0, -s * 0.4, 0),
-                      material=m["lips"])
-        else:
-            for x, y, r in ((-0.06, -0.05, 0.35), (0.0, -0.06, -0.2), (0.06, -0.03, 0.3),
-                            (-0.03, 0.04, -0.3), (0.05, 0.05, 0.2)):                         # tousled hair
-                b.box((0.075, 0.08, 0.07), (x, y, 0.375), rotation=(r, r, r), material=m["hair"])
+        if self.bald:
+            self._bald_head(b)
+        if h["cap"]:                                  # baseball cap; the belt goes around it
+            for r0, r1, z0, z1 in ((0.123, 0.121, 0.283, 0.35), (0.121, 0.095, 0.35, 0.395),
+                                   (0.095, 0.035, 0.395, 0.425)):
+                b.cylinder(radius=r0, radius_top=r1, depth=z1 - z0, segments=8, location=(0, 0.004, (z0 + z1) / 2),
+                           rotation=(0, 0, math.pi / 8), scale=(1, 1.12, 1), material=h["cap"])
+            b.box((0.03, 0.03, 0.014), (0, 0.004, 0.428), material=h["stripe"])
+            b.cylinder(radius=1, depth=0.014, segments=12, location=(0, BRIM_Y, BRIM_Z - 0.007),
+                       scale=(BRIM_RX, BRIM_RY, 1), material=h["cap"])
         # the belt: canvas webbing right around the head, with a ring in front
         b.cylinder(radius=0.128, depth=0.046, segments=8, location=(0, 0.004, 0.31),
                    rotation=(0, 0, math.pi / 8), scale=(1, 1.12, 1), material=h["canvas"], uv_scale=(6, 1))
         b.box((0.05, 0.014, 0.056), (0.0, -0.133, 0.31), material=h["metal"])
         b.box((0.026, 0.016, 0.026), (0.0, -0.135, 0.31), material=h["dark"])
         b.box((0.02, 0.055, 0.03), (0.122, 0.04, 0.255), rotation=(0.5, 0, 0), material=h["canvas"])  # loose end
+
+
+    def _bald_head(self, b):
+        """Bare scalp, a little cropped hair at the back and sides, short beard and moustache."""
+        skin, hair, turn = self.m["skin"], self.m["hair"], (0, 0, math.pi / 8)
+        b.cylinder(radius=0.05, depth=0.09, segments=6, location=(0, 0, 0.045), material=skin)
+        for r0, r1, z0, z1 in ((0.085, 0.105, 0.08, 0.32), (0.105, 0.088, 0.32, 0.365), (0.088, 0.045, 0.365, 0.395)):
+            b.cylinder(radius=r0, radius_top=r1, depth=z1 - z0, segments=8, location=(0, 0, (z0 + z1) / 2),
+                       rotation=turn, scale=(1, 1.1, 1), material=skin)
+        for sx in (-1, 1):
+            b.box((0.03, 0.012, 0.02), (sx * 0.04, -0.098, 0.245), material=self.m["eyes"])
+            b.box((0.042, 0.012, 0.01), (sx * 0.04, -0.1, 0.272), material=hair)
+            b.box((0.02, 0.04, 0.06), (sx * 0.103, 0, 0.22), material=skin)                  # ear
+            b.box((0.012, 0.07, 0.07), (sx * 0.095, 0.05, 0.25), material=hair)              # cropped sides
+            b.box((0.014, 0.045, 0.1), (sx * 0.089, -0.028, 0.155), material=hair)           # sideburn to jaw
+            b.box((0.014, 0.014, 0.05), (sx * 0.038, -0.1, 0.15), material=hair)
+        b.box((0.15, 0.02, 0.09), (0, 0.1, 0.235), material=hair)
+        b.box((0.024, 0.03, 0.045), (0, -0.105, 0.2), material=skin)                         # nose
+        b.cylinder(radius=0.09, radius_top=0.096, depth=0.062, segments=8, location=(0, -0.013, 0.107),
+                   rotation=turn, scale=(1, 1.1, 1), material=hair)                          # beard
+        b.box((0.082, 0.016, 0.017), (0, -0.101, 0.173), material=hair)                      # moustache
 
 
 # ---------------------------------------------------------- one performance
@@ -185,6 +204,8 @@ class Act:
     def __init__(self, kit, name, fig, stoop=0.0, bounce=1.0):
         self.name, self.fig, self.stoop, self.bounce = name, fig, stoop, bounce
         self.spot = SPOTS[name]
+        self.brim = fig.has_kit["cap"] is not None
+        self.string_len = (STRING_LEN + (0.1 if self.brim else 0)) * fig.k   # some of hers lies on the brim
         self.hits = []
         for i, (beat, row) in enumerate(zip(music.HITS[name], ANGLES[name], strict=True)):
             yaw, punch, out, dist = row
@@ -213,7 +234,10 @@ class Act:
             sh = fig.shoulder(torso, h["side"])
             if h["punch"] is None:
                 h["ball"] = self.rest(t)
-                h["arm"] = (h["ball"] - h["dir"] * 0.08 - sh).normalized()
+                knuckles = h["dir"] * (BALL_R + 0.045 * k)
+                reach = h["ball"] - knuckles - sh     # if it hangs too far off, meet it a little nearer
+                h["ball"] = sh + reach.normalized() * min(reach.length, (0.535 + WRIST_TO_FIST) * k) + knuckles
+                h["arm"] = reach.normalized()
             else:
                 h["arm"] = (turn @ Vector((h["punch"][0], -1, h["punch"][1]))).normalized()
                 h["ball"] = sh + h["arm"] * (0.53 + WRIST_TO_FIST + 0.045) * k + h["arm"] * BALL_R
@@ -265,12 +289,29 @@ class Act:
     def rest(self, t):
         """Where the ball hangs, still, below the forehead."""
         _, _, head = self.fig.body(self.pose(t))
-        p = head @ (ANCHOR * self.fig.k)
-        return p - Vector((0, 0, STRING_LEN * self.fig.k))
+        k = self.fig.k
+        p = head @ (ANCHOR * k)
+        if self.brim:                                 # it hangs off the front edge of the brim
+            edge = head @ (Vector((0, BRIM_Y - BRIM_RY, BRIM_Z)) * k)
+            return edge - Vector((0, 0, self.string_len - (edge - p).length))
+        return p - Vector((0, 0, self.string_len))
+
+    def over_brim(self, head, ball):
+        """Where the elastic leaves the brim: on the straight line to the ball, or lifted by the brim's edge."""
+        k = self.fig.k
+        to = head.inverted() @ ball / k - ANCHOR
+        # walk out along the horizontal direction until the brim's ellipse ends
+        ax, ay = to.x / BRIM_RX, to.y / BRIM_RY
+        oy = (ANCHOR.y - BRIM_Y) / BRIM_RY
+        aa, bb, cc = ax * ax + ay * ay, 2 * oy * ay, oy * oy - 1
+        s = min((-bb + math.sqrt(bb * bb - 4 * aa * cc)) / (2 * aa), 1.0) if aa > 1e-9 else 0.0
+        p = ANCHOR + to * s
+        p.z = max(p.z, BRIM_Z + 0.006)
+        return head @ (p * k)
 
     def ball(self, t):
         if t < self.first:
-            p = self.rest(t)
+            p = self.rest(t).lerp(self.hits[0]["ball"], smooth((t - self.first + 0.25) / 0.25))
             return p + Vector((0.025 * math.sin(4.2 * t), 0, 0.012 * math.sin(11 * t))) * (1 - t / self.first)
         i = max(j for j, h in enumerate(self.hits) if h["t"] <= t + 1e-6)
         h = self.hits[i]
@@ -320,19 +361,23 @@ class Act:
         fig.apply(pose)
 
         self.ball_obj.matrix_world = Matrix.Translation(ball) @ euler((t * 9, t * 6, 0))
-        self.string(head @ (ANCHOR * k), ball)
+        self.string(head @ (ANCHOR * k), ball, self.over_brim(head, ball) if self.brim else None)
         self.shadow.matrix_world = Matrix.Translation((self.spot.x, self.spot.y - 0.02, 0.006))
         height = max(0.4, 1 - 0.3 * ball.z)
         self.ball_shadow.matrix_world = (Matrix.Translation((ball.x, ball.y, 0.009))
                                          @ Matrix.Diagonal((height, height, 1, 1)))
 
-    def string(self, a, b):
+    def string(self, a, b, edge=None):
         """Straight while stretched, sagging when the ball is closer than the resting length."""
-        length = STRING_LEN * self.fig.k
+        length = self.string_len
+        parts, pts = STRING_PARTS, []
+        if edge is not None:                          # one straight piece along the brim, the rest beyond it
+            length -= (edge - a).length
+            parts, pts, a = STRING_PARTS - 1, [a], edge
         slack = max(length - (b - a).length, 0.0)
         sag = min(math.sqrt(max(length ** 2 - (b - a).length ** 2, 0)) * 0.4, 0.22) if slack > 0 else 0.0
-        pts = [a.lerp(b, i / STRING_PARTS) - Vector((0, 0, 4 * sag * (i / STRING_PARTS) * (1 - i / STRING_PARTS)))
-               for i in range(STRING_PARTS + 1)]
+        pts += [a.lerp(b, i / parts) - Vector((0, 0, 4 * sag * (i / parts) * (1 - i / parts)))
+                for i in range(parts + 1)]
         thick = max(0.7, min(1.0, length / max((b - a).length, 0.01) * 1.05))        # thins as it stretches
         for obj, p, q in zip(self.string_objs, pts, pts[1:]):
             d = q - p
@@ -414,7 +459,7 @@ def build(kit):
 
     wall = tex("Wall", ["#e3cf98", "#ecdaa6", "#f2e3b5"], "noise")
     trim = kit.material("Trim", "#f7f4ea")
-    ceiling = tex("Ceiling", ["#d9d3c4", "#e6e1d3"], "noise")
+    ceiling = tex("Ceiling", ["#f0e9d6", "#fbf5e6"], "noise")
     wood = tex("Wood", ["#6d4526", "#875831", "#a06b3e"], "grain")
     worktop = tex("Worktop", ["#8a5a33", "#a87243", "#bd8752"], "grain")
     teal = tex("Cupboards", ["#22666b", "#2a777a", "#338789"], "fine", 16)
@@ -427,9 +472,8 @@ def build(kit):
     terracotta = kit.material("Terracotta", "#bd6238")
     leaf = tex("Herbs", ["#2d6b2c", "#3f8a38", "#5aa84a"], "fine", 16)
     orange = kit.material("Orange", "#f08a24")
-    tile_a, tile_b = kit.material("Tile cream", "#e9ddc3"), kit.material("Tile rust", "#b8694a")
-    sun_a, sun_b = kit.material("Sunlit cream", "#fff4d0"), kit.material("Sunlit rust", "#dd8b5e")
-    shadow = kit.material("Shadow", "#6e4a40")
+    tile, grout = kit.material("Tile", "#d8b88c"), kit.material("Grout", "#c0a077")
+    shadow = kit.material("Shadow", "#8f7452")
     lawn = tex("Lawn", ["#5f9a3c", "#71ad47", "#86bf55"], "noise")
     bark = tex("Bark", ["#4a3324", "#604430"], "bark")
     leaves = [tex(f"Leaves {i}", c, "fine", 16) for i, c in enumerate((
@@ -437,39 +481,26 @@ def build(kit):
     hedge = tex("Hedge", ["#2c6132", "#39783c", "#4a8f49"], "fine", 16)
     cloud = kit.material("Cloud", "#ffffff", emit=True, fog=False)
 
-    # Floor tiles; those in the light from the windows are brighter -------------
+    # Floor: plain tan tiles with thin, slightly darker grout lines ----------------
     b = kit.builder("Floor")
-    s = 0.41
-
-    def sunlit(x, y):
-        # follow the sun back up from the floor to the back wall's windows
-        rise = (Y1 - y) / 0.62 * 0.75
-        sx = x - (Y1 - y) / 0.62 * 0.55
-        return SILL < rise < HEAD and X0 < sx < X1 and abs(((sx - X0) / (X1 - X0) * 4) % 1 - 0.5) < 0.42
+    s, gap = 0.41, 0.022
+    grid(b, (X0, Y1 - 17 * s, -0.12), (X1 - X0, 0, 0), (0, 17 * s, 0), grout, step=s)   # so no lawn shows in the cracks
     for i in range(round((X1 - X0) / s)):
         for j in range(17):
             x, y = X0 + i * s, Y1 - (j + 1) * s
-            lit = sunlit(x + s / 2, y + s / 2)
-            odd = (i + j) % 2
-            grid(b, (x, y, 0), (s, 0, 0), (0, s, 0), (sun_b if odd else sun_a) if lit else
-                 (tile_b if odd else tile_a), step=s)
+            grid(b, (x + gap, y + gap, 0), (s - gap, 0, 0), (0, s - gap, 0), tile, step=s)
+            grid(b, (x, y, 0), (s, 0, 0), (0, gap, 0), grout, step=s)
+            grid(b, (x, y + gap, 0), (gap, 0, 0), (0, s - gap, 0), grout, step=s)
     b.finish()
 
-    # Walls of windows, and a ceiling with beams and two skylights ---------------
+    # Walls of windows, and a ceiling with beams ------------------------------
     b = kit.builder("Walls")
     window_wall(b, (X0, Y1, 0), (X1 - X0, 0, 0), (0, -1, 0), 4, wall, trim)
     window_wall(b, (X0, Y0, 0), (0, Y1 - Y0, 0), (1, 0, 0), 6, wall, trim, sill=0.55)
     window_wall(b, (X1, Y0, 0), (0, Y1 - Y0, 0), (-1, 0, 0), 6, wall, trim)
     b.finish()
     b = kit.builder("Ceiling")
-    sky_y0, sky_y1 = -0.5, 1.3                          # skylights sit between these
-    for x0, x1, y0, y1 in ((X0, X1, Y0, sky_y0), (X0, X1, sky_y1, Y1), (X0, -1.5, sky_y0, sky_y1),
-                           (-0.35, 0.35, sky_y0, sky_y1), (1.5, X1, sky_y0, sky_y1)):
-        grid(b, (x0, y1, TOP), (x1 - x0, 0, 0), (0, y0 - y1, 0), ceiling)
-    for x0, x1 in ((-1.5, -0.35), (0.35, 1.5)):
-        for p, q in (((x0, sky_y0), (x1, sky_y0)), ((x0, sky_y1), (x1, sky_y1)), ((x0, sky_y0), (x0, sky_y1)),
-                     ((x1, sky_y0), (x1, sky_y1)), (((x0 + x1) / 2, sky_y0), ((x0 + x1) / 2, sky_y1))):
-            b.beam((*p, TOP), (*q, TOP), width=0.07, material=trim)
+    grid(b, (X0, Y1, TOP), (X1 - X0, 0, 0), (0, Y0 - Y1, 0), ceiling)
     for y in (-2.6, -0.65, 1.45):
         b.box((X1 - X0, 0.13, 0.15), (0, y, TOP - 0.08), material=wood, uv_scale=(1, 4))
     b.finish()
@@ -549,11 +580,11 @@ def build(kit):
     b.finish()["ps1_jitter"] = False
 
     # The two of them ----------------------------------------------------------
-    man = Boxer(kit, "Man", pants=["#6d727c", "#868c97", "#9ba1ab"], stripe="#f0f0f0", height=1.84,
+    man = Boxer(kit, "Man", pants=["#6d727c", "#868c97", "#9ba1ab"], stripe="#f0f0f0", height=1.84, bald=True,
                 skin="#c98f68", hair="#3a2114", top="#e8702a", sleeves="short", legs="#868c97",
                 shoes="#f1f1ee")
-    woman = Boxer(kit, "Woman", pants=["#5b4a96", "#6f5cae", "#8571c2"], stripe="#f2e8ff", elder=True,
-                  height=1.62, female=True, skin="#e2b496", hair="#dfe0e6", top="#f3b7c6", sleeves="long",
+    woman = Boxer(kit, "Woman", pants=["#5b4a96", "#6f5cae", "#8571c2"], stripe="#f2e8ff", cap="#2b3f8f",
+                  height=1.62, female=True, skin="#e2b496", hair="#dfe0e6", hair_style="long", top="#f3b7c6", sleeves="long",
                   legs="#6f5cae", shoes="#4fb3a5", lips="#b0605a", hair_pattern="fine")
     kit.acts = [add_act(kit, "man", man, "#2f6bff", shadow),
                 add_act(kit, "woman", woman, "#e62e3c", shadow, stoop=0.08, bounce=0.8)]
