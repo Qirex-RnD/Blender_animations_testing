@@ -6,10 +6,9 @@ Eight story cards cut on downbeats of the soundtrack (see music.CARDS):
 intro, hours performed, top collaborators, top audience reactions (with a
 dancing grandma and a vendor's low-poly head grooving in 3D), a top-venues
 trading card, the number one song, a shareable summary and a "2027 is
-loading" teaser that ends on a QR code to the band's Mixcloud page. Story progress
-bars run along the top, and the topographic contour lines (this year's
-Wrapped motif) pulse with the kick drum of the actual soundtrack. Colour
-wipes lead from card to card.
+loading" teaser. Story progress bars run along the top, and the topographic
+contour lines (this year's Wrapped motif) pulse with the kick drum of the
+actual soundtrack. Colour wipes lead from card to card.
 
 Emoji pictures are Noto Emoji (see emoji/README.md).
 """
@@ -76,9 +75,6 @@ VENUES = ["Union Market", "Monroe Street Market", "H Street Market", "The living
 TEASER = [("New recordings", "mic.png", "To be published online, with\nplatform and other details TBD"),
           ("More gigs", "pin.png", "More markets, more living rooms\nand new venues altogether"),
           ("New web presence", "globe.png", "Find us on Mixcloud")]
-# The Mixcloud profile; qr-mixcloud.txt holds its QR code (the share link's ?utm_... tracking
-# part is left off: it opens the same page and would make the code twice as dense).
-MIXCLOUD = "https://www.mixcloud.com/VitaminSounds/"
 
 
 NAMES = [c[0] for c in music.CARDS]
@@ -587,16 +583,6 @@ def build_summary(kit, c):
     c.update = update
 
 
-def qr_image(path, module_px=8, quiet=3, ink=INK, paper=CREAM):
-    """Pixels for a QR code stored as rows of 0/1 (dark = 1; '#' lines are comments), with a
-    quiet zone of `quiet` modules. Each module is a block of pixels, so the code stays sharp."""
-    with open(path) as f:
-        rows = [ln.strip() for ln in f if ln.strip() and not ln.startswith("#")]
-    dark = np.pad(np.array([[ch == "1" for ch in r] for r in rows]), quiet)
-    dark = np.kron(dark[::-1], np.ones((module_px, module_px), bool))     # image rows run bottom to top
-    return np.where(dark[..., None], np.array(color(ink), np.float32), np.array(color(paper), np.float32))
-
-
 def build_teaser(kit, c):
     p = c.root
     lines = Contours(kit, 4.3, -7.3, 9, 0.5, 0.48, 0.045, "#35257f", p, seed=21)
@@ -606,7 +592,7 @@ def build_teaser(kit, c):
     pct = centered(kit, "0%", 0.5, LIME, "display", 3.2, 4.95, p, 4, ident="8B")
     rows = []
     for i, (head, emo, sub) in enumerate(TEASER):
-        y = 2.75 - i * 1.95
+        y = 2.75 - i * 2.2
         g = kit.group(0.0, y, layer=4, parent=p)
         g.bx, g.by = 0.0, y
         kit.rect(0.62, 0.62, color(CREAM, 0.22), radius=0.14, parent=g, x=-3.55, y=0.24, layer=0)
@@ -618,18 +604,8 @@ def build_teaser(kit, c):
         text(kit, sub, 0.39, color(CREAM, 0.72), "semibold", -2.85, -0.52, g, 2, leading=1.12, fit=7.1,
              ident=f"8D{i + 1}")
         rows.append((g, tick))
-    qr = kit.group(-2.2, -4.45, layer=4, parent=p)
-    kit.rect(3.0, 3.0, CREAM, radius=0.22, parent=qr, layer=0)
-    qr_path = os.path.join(_here, "qr-mixcloud.txt")
-    with open(qr_path) as f:
-        assert MIXCLOUD in f.readline(), "qr-mixcloud.txt holds a different address from MIXCLOUD"
-    kit.image(2.7, 2.7, qr_image(qr_path), parent=qr, layer=1)
-    qr.bx, qr.by = -2.2, -4.45
-    scan = text(kit, "Scan to listen", 0.44, LIME, "bold", -0.35, -3.75, p, 4, ident="8E")
-    url = text(kit, "mixcloud.com/\nVitaminSounds", 0.42, CREAM, "semibold", -0.35, -4.45, p, 4, leading=1.15,
-               ident="8F")
-    bye = centered(kit, "See you in 2027.", 0.72, CREAM, "display", 0.0, -6.75, p, 4, fit=7.6, ident="8G")
-    sparks = [sparkle(kit, 3.8, -2.4, 0.32, LIME, p), sparkle(kit, -3.95, -6.1, 0.24, CREAM, p)]
+    bye = centered(kit, "See you in 2027.", 1.05, CREAM, "display", 0.0, -4.7, p, 4, fit=7.8, ident="8E")
+    sparks = [sparkle(kit, 3.75, -3.55, 0.36, LIME, p), sparkle(kit, -3.8, -5.85, 0.26, CREAM, p)]
     l0, l1 = music.TIMES["loading"]
     checks = [l0 + (j + 1) * (l1 - l0) / 3 for j in range(3)]      # one item ticked off per third
     s0 = c.start
@@ -648,10 +624,8 @@ def build_teaser(kit, c):
             slide(g, t, ti, dx=-1.2, dur=0.5)
             g.alpha = progress(t, ti, ti + 0.25) * (0.5 + 0.5 * progress(t, checks[i], checks[i] + 0.2))
             pop(tick, t, checks[i], 0.4)
-        pop(qr, t, l1 + 0.1, 0.55, s0=0.4)
-        rise(scan, t, l1 + 0.35)
-        rise(url, t, l1 + 0.5)
-        rise(bye, t, l1 + 1.0)
+        pop(bye, t, l1 + 0.15, 0.6, s0=0.4)
+        bye.scale *= 1 + 0.03 * lv["kick"] * (t > l1 + 0.8)
         for sp in sparks:
             twinkle(sp, t, lv["kick"])
             sp.alpha = progress(t, l1, l1 + 0.3)
