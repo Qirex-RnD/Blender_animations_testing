@@ -13,7 +13,7 @@ machine every time scripts are pushed.
 2. Go to **Actions** → **Render videos** to watch a render run. A 10-second
    PS1 clip takes about 1–2 minutes from push to finished video. Motion
    graphics render at full 1080×1920 and take about a second per frame, so the
-   52-second Wrapped video takes about 30 minutes.
+   50-second Wrapped video takes about 28 minutes.
 3. When the run finishes, open **Releases** (on the repo's main page). Each
    render is its own release, newest first. Tap the `.mp4` file to play or
    download it.

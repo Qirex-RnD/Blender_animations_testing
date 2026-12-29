@@ -10,8 +10,9 @@ the beat cuts out under a long scratch and slams back in on an impact; under
 the number-one-song drumroll only the keys play, and the beat returns with
 the reveal; a snare fill leads into the summary. The hours counter gets a
 rising zip and the reveal gets a roll of ticks. On the 2027 teaser a zip and
-three rising dings follow its loading bar, the hook comes back at 100%, and
-the song ends with a stop on beat 3 and one last ringing chord.
+three rising dings (one a beat) follow its loading bar, the hook comes back at
+100%, and the song ends with a stop on beat 3: the hook's last note lands on
+that final hit and rings out with the chord.
 
 ``analyse`` gives per-frame loudness of the kick, bass and hats, so the
 graphics can move with the actual audio.
@@ -28,7 +29,7 @@ SWING = 0.6               # where the off sixteenth of each eighth lands (0.5 is
 # Story cards: (name, start time), each on a downbeat. Each lasts until the next one starts.
 CARDS = [(name, bar * BAR) for name, bar in (("intro", 0), ("hours", 2), ("crew", 4), ("reactions", 6),
                                               ("venues", 9), ("song", 12), ("summary", 14), ("teaser", 17))]
-END = 21 * BAR
+END = 20 * BAR
 _AT = dict(CARDS)
 TIMES = {
     "drop": BAR,                                                         # intro drop: WRAPPED slams in
@@ -36,7 +37,7 @@ TIMES = {
     "venues": _AT["venues"],                                             # impact: trading card spins in
     "reveal_roll": (_AT["song"] + 1.25 * BEAT, _AT["song"] + 4 * BEAT),  # ticks, then the reveal
     "summary": _AT["summary"],                                           # impact: summary card
-    "loading": (_AT["teaser"] + 2 * BEAT, _AT["teaser"] + 8 * BEAT),     # 2027 loading bar fills
+    "loading": (_AT["teaser"] + BEAT, _AT["teaser"] + 4 * BEAT),         # 2027 loading bar fills
 }
 
 # A dorian funk vamp, four bars: per bar, (sixteenth where a chord starts, (bass root, keys voicing))
@@ -329,6 +330,8 @@ def _render(s, seconds):
         # clavinet riff in the busier sections
         if bar in CLAV_BARS:
             for pos, vel, mute in CLAV:
+                if bar == last and pos >= 8:
+                    break
                 if mute:
                     x = dead[int(rng.integers(6))]
                 else:
@@ -337,9 +340,12 @@ def _render(s, seconds):
 
         # whistle hook, then one long note to finish
         if bar in HOOK_BARS:
-            phrase = [(at16(p), nt, ln * SIXTEENTH) for p, nt, ln in HOOK]
+            notes = HOOK
+            if bar + 1 == last:                 # the last phrase resolves on the final hit
+                notes = [n for n in HOOK if n[0] < 24] + [(24, "A5", 8)]
+            phrase = [(at16(p), nt, ln * SIXTEENTH) for p, nt, ln in notes]
             hit(lead, whistle(s, phrase, 2 * BAR), bar, 0, 0.2, 0.1)
-        if bar == last:
+        if bar == last and last - 1 not in HOOK_BARS:
             hit(lead, whistle(s, [(0.0, "A5", BAR)], BAR), bar, 0, 0.2, 0.1)
 
     # side-chain: duck the music a little under each kick
