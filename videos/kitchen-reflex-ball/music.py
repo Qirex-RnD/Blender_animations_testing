@@ -5,7 +5,7 @@ lands with a rubbery thwack here. For the first two bars the man and the woman
 punch to their own rhythms (the band is sparse); from beat 8 they are in
 unison and the full kit comes in. They finish together on beat 18.
 
-MISSES are the beats where a swing misses and the ball bonks its owner in the
+MISSES (three each) are the beats where a swing misses and the ball bonks its owner in the
 face instead; the last one catches the man out just after the big finish.
 """
 
@@ -20,7 +20,7 @@ HITS = {
     "man": [1, 2, 3, 4, 4.5, 5, 6, 7] + UNISON + [19],
     "woman": [2.5, 3.5, 4.5, 5, 5.5, 6.5] + UNISON,
 }
-MISSES = {"man": [5, 13, 19], "woman": [6.5, 13]}
+MISSES = {"man": [5, 13, 19], "woman": [3.5, 6.5, 13]}
 UNISON_BEAT, FINAL_BEAT = UNISON[0], UNISON[-1]
 
 CHORDS = [("F2", "A3", "C4", "E4"), ("D2", "F3", "A3", "C4"), ("G2", "A#3", "D4", "F4"),
