@@ -10,6 +10,12 @@ loading" teaser. Story progress bars run along the top, and the topographic
 contour lines (this year's Wrapped motif) pulse with the kick drum of the
 actual soundtrack. Colour wipes lead from card to card.
 
+On top of it all a low-poly b-boy (dancer.py) breaks to the beat: toprock,
+footwork, backspins, windmills and freezes, one open spot per card (SPOTS,
+clear of the text and of what Instagram's Reels screen covers), leaping to the
+next spot through each wipe. In the drumroll his Panama hat flies off in a
+headspin and lands back on his head on the reveal.
+
 Emoji pictures are Noto Emoji (see emoji/README.md).
 """
 
@@ -36,6 +42,7 @@ def _load(name, path):
 
 
 music = _load("wrapped_music", os.path.join(_here, "music.py"))
+dancer = _load("wrapped_dancer", os.path.join(_here, "dancer.py"))
 
 SETTINGS = dict(
     title="Your 2026 Wrapped",
@@ -76,6 +83,11 @@ TEASER = [("New recordings", "mic.png", "To be published online, with\nplatform 
           ("More gigs", "pin.png", "More markets, more living rooms\nand new venues altogether"),
           ("New web presence", "globe.png", "Find us on Mixcloud")]
 
+
+# Where the dancer's feet go on each card: open floor clear of the text and of what
+# Instagram's Reels screen covers (caption along the bottom, buttons up the right side).
+SPOTS = {"intro": (0.7, -4.25), "hours": (-3.15, -4.2), "crew": (2.25, -1.37), "reactions": (3.1, 0.55),
+         "venues": (2.3, -4.0), "song": (-2.0, -4.15), "summary": (1.5, 2.85), "teaser": (3.0, 0.7)}
 
 NAMES = [c[0] for c in music.CARDS]
 START = dict(music.CARDS)
@@ -359,7 +371,7 @@ def build_crew(kit, c):
     colours, lengths = [INK, PURPLE, PINK], [8.0, 6.2, 4.4]
     rows = []
     for i, (name, note, emo) in enumerate(CREW):
-        y = 1.55 - i * 2.75
+        y = 2.55 - i * 2.75
         g = kit.group(0.0, y, layer=4, parent=p)
         g.bx, g.by = 0.0, y
         text(kit, str(i + 1), 1.1, INK, "display", -4.0, -0.5, g, 1, ident=f"3C{i + 1}")
@@ -399,7 +411,7 @@ def build_reactions(kit, c):
     head_plane = kit.plane(2.0, parent=p, layer=6)        # the 3D head turns in front of the flat rows
     rows, extras = [], {}
     for i, words in enumerate(REACTIONS):
-        g = kit.group(0.0, 3.15 - i * 2.05, layer=3, parent=p)
+        g = kit.group(0.0, 3.45 - i * 1.8, layer=3, parent=p)
         g.bx, g.by = g.x, g.y
         hl = None
         if i == 0:
@@ -557,12 +569,12 @@ def build_summary(kit, c):
             if item == "The living room":
                 emoji(kit, "couch.png", 0.42, parent=row, layer=1, x=kit.width(row) + 0.3, y=0.11)
             cols.append(row)
-    stats = [text(kit, "Hours Performed", 0.34, LIME, "bold", -4.0, -1.95, p, 4, ident="7F"),
-             text(kit, str(HOURS), 0.95, CREAM, "display", -4.0, -3.05, p, 4, ident="7G"),
-             text(kit, "Farmer's Markets", 0.34, LIME, "bold", 0.35, -1.95, p, 4, ident="7H"),
-             text(kit, str(MARKETS), 0.95, CREAM, "display", 0.35, -3.05, p, 4, ident="7I")]
-    rule = kit.rect(8.0, 0.03, color(CREAM, 0.3), parent=p, y=-3.95, layer=3)
-    thanks = centered(kit, "Thanks for listening.", 0.62, CREAM, "display", 0.0, -5.3, p, 4, fit=7.6, ident="7J")
+    stats = [text(kit, "Hours Performed", 0.34, LIME, "bold", -4.0, -1.65, p, 4, ident="7F"),
+             text(kit, str(HOURS), 0.95, CREAM, "display", -4.0, -2.7, p, 4, ident="7G"),
+             text(kit, "Farmer's Markets", 0.34, LIME, "bold", 0.35, -1.65, p, 4, ident="7H"),
+             text(kit, str(MARKETS), 0.95, CREAM, "display", 0.35, -2.7, p, 4, ident="7I")]
+    rule = kit.rect(8.0, 0.03, color(CREAM, 0.3), parent=p, y=-3.4, layer=3)
+    thanks = centered(kit, "Thanks for listening.", 0.62, CREAM, "display", 0.0, -4.0, p, 4, fit=7.6, ident="7J")
     sparks = [sparkle(kit, 3.7, -6.6, 0.4, LIME, p), sparkle(kit, -3.6, -6.9, 0.28, CREAM, p)]
     s0 = c.start
 
@@ -604,8 +616,8 @@ def build_teaser(kit, c):
         text(kit, sub, 0.39, color(CREAM, 0.72), "semibold", -2.85, -0.52, g, 2, leading=1.12, fit=7.1,
              ident=f"8D{i + 1}")
         rows.append((g, tick))
-    bye = centered(kit, "See you in 2027.", 1.05, CREAM, "display", 0.0, -4.7, p, 4, fit=7.8, ident="8E")
-    sparks = [sparkle(kit, 3.75, -3.55, 0.36, LIME, p), sparkle(kit, -3.8, -5.85, 0.26, CREAM, p)]
+    bye = centered(kit, "See you in 2027.", 1.05, CREAM, "display", 0.0, -3.7, p, 4, fit=7.8, ident="8E")
+    sparks = [sparkle(kit, 3.75, -2.55, 0.36, LIME, p), sparkle(kit, -3.8, -4.85, 0.26, CREAM, p)]
     l0, l1 = music.TIMES["loading"]
     checks = [l0 + (j + 1) * (l1 - l0) / 3 for j in range(3)]      # one item ticked off per third
     s0 = c.start
@@ -739,6 +751,7 @@ def build(kit):
         kit.cards.append(card)
     kit.ui = build_ui(kit)
     kit.wipes = build_wipes(kit)
+    kit.dancer = dancer.Dancer(kit, dancer.routine(music, SPOTS))
 
 
 def on_frame(kit, frame, t):
@@ -751,3 +764,4 @@ def on_frame(kit, frame, t):
             card.update(t, lv)
     update_ui(kit.ui, t, lv, idx)
     update_wipes(kit.wipes, t)
+    kit.dancer.update(t)

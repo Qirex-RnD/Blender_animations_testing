@@ -39,6 +39,7 @@ video folder name (or `all`), or leave it empty to render the newest video.
 | `.github/workflows/render.yml` | The GitHub Action: installs Blender 4.5 LTS and ffmpeg, renders, publishes. |
 | `videos/<name>/scene.py` | One video's scene: settings, `build(kit)`, and `on_frame(kit, frame, t)` for animation. |
 | `videos/<name>/music.py` | That video's soundtrack: `compose(synth, seconds)`. |
+| `videos/wrapped-2026/dancer.py` | The Wrapped video's low-poly breakdancer, his moves, and the routine timed to the song. |
 | `videos/<name>/release-notes.md` | Optional: shown at the top of that video's Release notes (links and the like). |
 | `ps1kit/kit.py` | The PS1 look: vertex lighting and fog, wobbly vertex snapping, warped textures, low resolution, 15-bit colour with dithering. |
 | `ps1kit/figure.py` | Low-poly people: rigid body parts posed with simple IK, and footwork that keeps feet planted. |
@@ -109,7 +110,11 @@ every node's position, scale, rotation, opacity and colour from the time, so
 any frame can be rendered on its own. Text uses real fonts and is measured to
 fit; pictures are drawn with numpy or loaded from PNG files (`Kit.picture`, used
 for emoji). Small 3D objects (`Kit.solid`, such as the vendor's low-poly head)
-light their own faces, since Workbench's flat light shades nothing. ffmpeg adds
+light their own faces, since Workbench's flat light shades nothing, and can
+carry a thin dark outline (`outline=`): a slightly inflated copy that shows only
+the faces turned away from the camera. The Wrapped video's breakdancer
+(`videos/wrapped-2026/dancer.py`) is fifteen such parts posed every frame by
+forward kinematics. ffmpeg adds
 a light film grain (`video_filter` in `SETTINGS`).
 
 `SETTINGS` for these videos: `kit="motionkit"`, `resolution`, `fps`,

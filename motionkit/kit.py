@@ -78,6 +78,7 @@ class Node:
         self.layer = layer
         self.z = 0.0                     # extra depth (units toward the camera)
         self.sx = self.sy = 1.0
+        self.sz = 1.0                    # depth scale (flatten a 3D group toward its plane)
         self.rot = self.rx = self.ry = 0.0
         self.alpha = 1.0
         self.visible = True
@@ -118,7 +119,7 @@ class Node:
         if show:
             o.location = (self.x, self.y, self.layer * LAYER + self.z)
             o.rotation_euler = (self.rx, self.ry, self.rot)
-            o.scale = (self.sx, self.sy, 1.0)
+            o.scale = (self.sx, self.sy, self.sz)
             if self.mat is not None:
                 r, g, b, base_a = self.rgba
                 self.mat.diffuse_color = (r, g, b, base_a * a)
@@ -155,6 +156,25 @@ class LineNode(Node):
         me.update()
 
 
+def euler_matrix(rx, ry, rz):
+    """The rotation Blender applies for rotation_euler (rx, ry, rz) in XYZ order: Rz @ Ry @ Rx."""
+    cx, sx_ = math.cos(rx), math.sin(rx)
+    cy, sy_ = math.cos(ry), math.sin(ry)
+    cz, sz_ = math.cos(rz), math.sin(rz)
+    return (np.array([[cz, -sz_, 0], [sz_, cz, 0], [0, 0, 1]])
+            @ np.array([[cy, 0, sy_], [0, 1, 0], [-sy_, 0, cy]])
+            @ np.array([[1, 0, 0], [0, cx, -sx_], [0, sx_, cx]]))
+
+
+def matrix_euler(m):
+    """(rx, ry, rz) for a rotation matrix, the inverse of euler_matrix."""
+    sy_ = -max(-1.0, min(1.0, m[2, 0]))
+    ry = math.asin(sy_)
+    if abs(sy_) < 0.99999:
+        return math.atan2(m[2, 1], m[2, 2]), ry, math.atan2(m[1, 0], m[0, 0])
+    return math.atan2(-m[1, 2], m[1, 1]), ry, 0.0            # gimbal lock: fold rz into rx
+
+
 class SolidNode(Node):
     """A 3D object with its own lighting. Workbench's flat light shades nothing, so
     every face gets its colour darkened by how far it faces away from a fixed light,
@@ -173,17 +193,36 @@ class SolidNode(Node):
         if o.hide_render:
             return
         o.scale = (self.sx, self.sy, self.sx)
-        cx, sx_ = math.cos(self.rx), math.sin(self.rx)
-        cy, sy_ = math.cos(self.ry), math.sin(self.ry)
-        cz, sz_ = math.cos(self.rot), math.sin(self.rot)
-        rx = np.array([[1, 0, 0], [0, cx, -sx_], [0, sx_, cx]])
-        ry = np.array([[cy, 0, sy_], [0, 1, 0], [-sy_, 0, cy]])
-        rz = np.array([[cz, -sz_, 0], [sz_, cz, 0], [0, 0, 1]])
-        n = self.normals @ (rz @ ry @ rx).T
+        n = self.normals @ euler_matrix(self.rx, self.ry, self.rot).T
         shade = self.ambient + (1 - self.ambient) * np.clip(n @ self.light, 0.0, 1.0)
         a = self.alpha * parent_alpha
         for mat, f, k in zip(self.mats, self.fills, shade):
             mat.diffuse_color = (f[0] * k, f[1] * k, f[2] * k, f[3] * a)
+
+
+class OutlineNode(SolidNode):
+    """The rim of a SolidNode (its parent): a slightly inflated copy that shows only the
+    faces turned away from the camera, so it peeks out around the edges as a line.
+    Faces count as turned away when their normal points away from +z, or, once ``eye`` is
+    set (the camera, in the same space as the parent's x, y, z), away from the camera."""
+
+    eye = None
+
+    def _apply(self, parent_alpha=1.0):
+        Node._apply(self, parent_alpha)
+        if self.obj.hide_render:
+            return
+        p = self.parent
+        rot = euler_matrix(p.rx, p.ry, p.rot)
+        n = self.normals @ rot.T
+        if self.eye is None:
+            away = n[:, 2] < 0
+        else:
+            centres = np.array([p.x, p.y, p.z]) + self.centres @ rot.T
+            away = np.einsum("ij,ij->i", n, np.asarray(self.eye) - centres) < 0
+        a = self.alpha * parent_alpha
+        for mat, f, k in zip(self.mats, self.fills, away):
+            mat.diffuse_color = (f[0], f[1], f[2], f[3] * a if k else 0.0)
 
 
 def _ribbon(p, width, closed):
@@ -406,16 +445,25 @@ class Kit:
         px[..., :3] = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)   # sRGB -> linear
         return self.image(w, h if h is not None else w * ph / pw, px, **kw)
 
-    def solid(self, parts, light=(-0.4, 0.55, 0.75), ambient=0.45, parent=None, layer=0.0, x=0.0, y=0.0):
+    def solid(self, parts, light=(-0.4, 0.55, 0.75), ambient=0.45, parent=None, layer=0.0, x=0.0, y=0.0,
+              outline=None):
         """A 3D object built from parts, each (vertices (x, y, z), faces, fill): fill is one
         colour or one per face. Faces may wind either way; each part should be roughly
         convex so its normals can be pointed outward. Turn it with rx, ry and rot. Put it
-        in a Kit.plane so it stays clear of the flat layers behind it."""
+        in a Kit.plane so it stays clear of the flat layers behind it.
+        outline=(width, fill) adds a rim of that colour around it (an OutlineNode child); a part
+        given a fourth item, False, is left out of the rim (small details on a surface), and one
+        given its own vertex positions there uses those, moved out by hand, for its rim."""
         verts, faces, fills, normals = [], [], [], []
-        for pv, pf, pfill in parts:
+        rim, rim_faces = [], []                           # outline vertices and the faces it keeps
+        for part in parts:
+            pv, pf, pfill = part[:3]
+            rimmed = part[3] if len(part) > 3 else True
+            own = None if isinstance(rimmed, bool) else np.asarray(rimmed, float)
             pv = np.asarray(pv, float)
             centre = pv.mean(axis=0)
             fl = pfill if isinstance(pfill, list) else [pfill] * len(pf)
+            first = len(normals)
             for f, fill in zip(pf, fl):
                 f = list(f)
                 q = pv[f]
@@ -430,9 +478,39 @@ class Kit:
                 faces.append([len(verts) + i for i in f])
                 normals.append(n)
                 fills.append(_rgba(fill))
+            if outline is not None and own is not None:
+                rim_faces.extend(range(first, len(faces)))
+                rim.extend(own.tolist())
+            elif outline is not None and rimmed:
+                rim_faces.extend(range(first, len(faces)))
+                # push each vertex out so every face around it moves out by at least the width
+                vn = np.zeros_like(pv)
+                touching = [[] for _ in pv]
+                for k, f in enumerate(faces[first:]):
+                    for i in f:
+                        vn[i - len(verts)] += normals[first + k]
+                        touching[i - len(verts)].append(normals[first + k])
+                vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12)
+                for i in range(len(pv)):
+                    worst = min(np.dot(vn[i], fn) for fn in touching[i]) if touching[i] else 1.0
+                    rim.append(pv[i] + vn[i] * outline[0] / max(worst, 0.35))
+            elif outline is not None:
+                rim.extend(pv.tolist())
             verts.extend(pv.tolist())
+        node = SolidNode(self, *self._solid_mesh(verts, faces, fills), normals, parent, layer, x, y, light,
+                         ambient)
+        if outline is not None:
+            of = [faces[k] for k in rim_faces]
+            rim = np.asarray(rim)
+            node.outline = OutlineNode(self, *self._solid_mesh(rim, of, [_rgba(outline[1])] * len(of)),
+                                       [normals[k] for k in rim_faces], node, 0.0, 0.0, 0.0, light, ambient)
+            node.outline.centres = np.array([rim[f].mean(axis=0) for f in of])
+        return node
+
+    def _solid_mesh(self, verts, faces, fills):
+        """A mesh object with one material per face; returns (object, materials, fills)."""
         me = bpy.data.meshes.new(self._name("solid"))
-        me.from_pydata(verts, [], faces)
+        me.from_pydata([tuple(v) for v in verts], [], faces)
         mats = []
         for fill in fills:
             mat = self._material(fill)
@@ -440,8 +518,7 @@ class Kit:
             mats.append(mat)
         me.polygons.foreach_set("material_index", np.arange(len(faces), dtype=np.int32))
         me.update()
-        obj = self._link(bpy.data.objects.new(me.name, me))
-        return SolidNode(self, obj, mats, fills, normals, parent, layer, x, y, light, ambient)
+        return self._link(bpy.data.objects.new(me.name, me)), mats, fills
 
     def text(self, body, size, fill, font="bold", align="LEFT", tracking=0.0, leading=1.0, **kw):
         """Text whose first baseline sits at y. align: LEFT, CENTER or RIGHT."""
