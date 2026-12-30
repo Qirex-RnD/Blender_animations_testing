@@ -20,6 +20,7 @@ on:
       - "motionkit/**"
       - "tools/**"
       - "!tools/text_ids.py"         # makes docs/text-ids/ only; changes no video
+      - "!tools/dancer_sheet.py"     # makes docs/dancer/ only; changes no video
       - ".github/workflows/render.yml"
   workflow_dispatch:
     inputs:

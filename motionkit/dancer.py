@@ -1,34 +1,59 @@
-"""A low-poly b-boy who breaks on top of every card.
+"""A low-poly b-boy for any motionkit video: Panama hat, sunglasses, a tan-striped
+short-sleeve shirt, baggy brown corduroys and big white sneakers, with a thin dark
+outline. First seen breaking across the cards of videos/wrapped-2026.
 
 Fifteen rigid parts (hips, shirt, head, hat, upper arms, forearms, thighs, shins and
-sneakers), each a Kit.solid with a dark rim, posed every frame by forward kinematics:
-a move gives joint angles, the figure is dropped onto its floor so its lowest point
+sneakers), each a Kit.solid with a rim, posed every frame by forward kinematics: a
+move gives joint angles, the figure is dropped onto its floor so its lowest point
 touches it, then the whole body is tipped back a little so the camera looks down onto
 the floor and spins read as spins.
 
-Dancer space: units before SCALE, y up, z toward the camera, x to screen right; the
+Use it in a scene:
+
+    from motionkit.dancer import Dancer, Routine, toprock, backspin, footwork, freeze
+
+    r = Routine(beat=60 / 96, spots={"left": (-2.5, -4.0), "right": (2.5, 1.0)}, start="left")
+    r.move(0.0, 5.0, toprock)                  # toprock in his spot from the start
+    r.move(5.0, 6.25, backspin)                # a backspin, two turns
+    r.move(6.25, 9.375, toprock)
+    r.leave(10.0, "left", "right")             # crouch, leap, land on the right spot at 10 s
+    r.move(10.0, 12.0, footwork)
+    r.move(12.0, 99.0, freeze, 0.1)            # freeze on a hit and hold it
+    kit.dancer = Dancer(kit, r)                # in build(kit)
+    kit.dancer.update(t)                       # in on_frame(kit, frame, t)
+
+A spot is where his feet go on screen (x, y in screen units); keep about 1.8 units of
+clear space above it and 1.3 either side for spins. Moves blend into each other.
+Rhythmic moves (toprock, footwork) follow the beat from t = 0, so start the song on a
+downbeat. Routine.hat_trick makes his hat fly off and land back on his head.
+Dancer(look={...}) recolours him (see LOOK), scale= sizes him, depth= sets the plane
+he dances on (in front of everything else in the scene).
+
+Dancer space: units before scale, y up, z toward the camera, x to screen right; the
 floor is y = 0 and the figure stands over x = z = 0, facing the camera.
 """
 import math
 
 import numpy as np
 
-from motionkit.kit import CAM_Z, matrix_euler
+from .kit import CAM_Z, matrix_euler
 
-SKIN, HAIR, MOUTH = "#f7d5bc", "#6b4a2e", "#b45c55"
-SHADES, GLINT = "#141218", "#5a5878"
-STRAW, STRAW_UNDER, BAND = "#f3e8cb", "#d8c69c", "#3a2a22"
-TANS = ["#ead8b2", "#c9a676", "#ddc395", "#ab8656"]          # the shirt's vertical stripes
-PLACKET = "#f3e6c8"
-CORD, CORD_RIB = "#7d5636", "#64432a"                       # brown corduroy and its ribs
-SNEAKER, SOLE, SOLE_UNDER = "#ffffff", "#e4e2dc", "#bdbab2"
-INK = "#16141c"
+LOOK = dict(
+    skin="#f7d5bc", hair="#6b4a2e", mouth="#b45c55",
+    shades="#141218", glint="#5a5878",                          # sunglasses and the shine on them
+    straw="#f3e8cb", straw_under="#d8c69c", band="#3a2a22",     # the Panama hat
+    stripes=("#ead8b2", "#c9a676", "#ddc395", "#ab8656"),       # the shirt's vertical stripes
+    placket="#f3e6c8",                                          # collar and button strip
+    pants="#7d5636", rib="#64432a",                             # brown corduroy and its ribs
+    sneaker="#ffffff", sole="#e4e2dc", sole_under="#bdbab2",
+    outline="#16141c",
+)
 
 SCALE = 0.85            # screen units per dancer unit: about 1.75 tall in the hat
 TILT = 0.3              # how far the floor is tipped toward the camera (radians)
 RIM = 0.03              # outline width, dancer units
-DEPTH = 9.6             # the Kit.plane it dances on: in front of the wipes, clear of the top bar
-FLAT = 0.5              # its depth squashed toward that plane: the camera is close, and parts
+DEPTH = 9.6             # the Kit.plane he dances on: in front of anything up to about 8.4
+FLAT = 0.5              # his depth squashed toward that plane: the camera is close, and parts
                         # nearer to it would spread across the screen
 
 SIDE = (-1, 1)          # index 0 is the limb on screen left, 1 on screen right
@@ -99,86 +124,89 @@ def prism(poly, y0, top, fills):
     return v, f, fills
 
 
-def shirt():
+def shirt(c):
+    stripes = list(c["stripes"])
     rings = [(-0.10, 0.178, 0.12), (0.10, 0.172, 0.114), (0.36, 0.196, 0.122), (0.52, 0.206, 0.116),
              (0.585, 0.15, 0.09)]
-    parts = [loft(rings, 16, TANS, phase=0.0, caps=[TANS[1], TANS[0]])]
+    parts = [loft(rings, 16, stripes, phase=0.0, caps=[stripes[1], stripes[0]])]
     # open collar: a V of skin with a light collar each side, and the placket below it
     parts.append(([(0.0, 0.45, 0.112), (-0.06, 0.585, 0.087), (0.06, 0.585, 0.087),
                    (0.0, 0.45, 0.125), (-0.06, 0.585, 0.1), (0.06, 0.585, 0.1)],
-                  [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], SKIN, False))
+                  [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], c["skin"], False))
     for sg in (-1, 1):
         parts.append(([(sg * 0.012, 0.44, 0.124), (sg * 0.065, 0.59, 0.096), (sg * 0.1, 0.56, 0.1),
                        (sg * 0.012, 0.44, 0.134), (sg * 0.065, 0.59, 0.108), (sg * 0.1, 0.56, 0.11)],
-                      [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], PLACKET, False))
-    parts.append(box(-0.014, 0.014, -0.09, 0.45, 0.112, 0.128, PLACKET, rim=False))
+                      [(0, 1, 2), (3, 5, 4), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], c["placket"], False))
+    parts.append(box(-0.014, 0.014, -0.09, 0.45, 0.112, 0.128, c["placket"], rim=False))
     return parts
 
 
-def pelvis():
-    rib = [CORD, CORD, CORD_RIB]
+def pelvis(c):
+    rib = [c["pants"], c["pants"], c["rib"]]
     return [loft([(-0.16, 0.192, 0.128), (0.0, 0.192, 0.126), (0.1, 0.182, 0.12)], 12, rib)]
 
 
-def head():
+def head(c):
     seg, rings = 8, 6
-    v, f, _ = ellipsoid((0.0, 0.24, 0.0), (0.125, 0.15, 0.135), seg, rings, SKIN)
+    v, f, _ = ellipsoid((0.0, 0.24, 0.0), (0.125, 0.15, 0.135), seg, rings, c["skin"])
     vv = np.array(v)
     fills = []
     for face in f:
         cx, cy, cz = vv[list(face)].mean(axis=0)
-        fills.append(HAIR if cy > 0.34 or (cy > 0.2 and abs(math.atan2(cx, cz)) > 1.7) else SKIN)
+        fills.append(c["hair"] if cy > 0.34 or (cy > 0.2 and abs(math.atan2(cx, cz)) > 1.7) else c["skin"])
     parts = [(v, f, fills),
-             loft([(-0.05, 0.056, 0.056), (0.14, 0.052, 0.052)], 6, [SKIN]),          # neck
-             box(-0.128, 0.128, 0.232, 0.29, 0.07, 0.148, SHADES),                      # sunglasses
-             box(0.035, 0.095, 0.255, 0.278, 0.148, 0.152, GLINT, rim=False),
-             box(-0.035, 0.035, 0.152, 0.167, 0.112, 0.124, MOUTH, rim=False)]
+             loft([(-0.05, 0.056, 0.056), (0.14, 0.052, 0.052)], 6, [c["skin"]]),          # neck
+             box(-0.128, 0.128, 0.232, 0.29, 0.07, 0.148, c["shades"]),                      # sunglasses
+             box(0.035, 0.095, 0.255, 0.278, 0.148, 0.152, c["glint"], rim=False),
+             box(-0.035, 0.035, 0.152, 0.167, 0.112, 0.124, c["mouth"], rim=False)]
     for sg in (-1, 1):
-        parts.append(box(sg * 0.112, sg * 0.148, 0.19, 0.26, -0.03, 0.025, SKIN))      # ears
+        parts.append(box(sg * 0.112, sg * 0.148, 0.19, 0.26, -0.03, 0.025, c["skin"]))      # ears
     nose = [(0.0, 0.2, 0.17), (-0.03, 0.235, 0.135), (0.03, 0.235, 0.135), (0.03, 0.19, 0.13),
             (-0.03, 0.19, 0.13)]
-    parts.append((nose, [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (1, 4, 3, 2)], SKIN, False))
+    parts.append((nose, [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (1, 4, 3, 2)], c["skin"], False))
     return parts
 
 
-def hat():
+def hat(c):
     """A Panama hat in the head's frame, as worn. The brim's rim only grows outward and up:
     hung below it, it would hide the face."""
-    brim = loft([(0.312, 0.24, 0.22), (0.328, 0.24, 0.22)], 14, [STRAW_UNDER], caps=[STRAW_UNDER, STRAW])
-    edge = [(x * (0.24 + RIM) / 0.24, y + (RIM if y > 0.32 else 0.0), z * (0.22 + RIM) / 0.22) for x, y, z in brim[0]]
+    brim = loft([(0.312, 0.24, 0.22), (0.328, 0.24, 0.22)], 14, [c["straw_under"]],
+                caps=[c["straw_under"], c["straw"]])
+    edge = [(x * (0.24 + RIM) / 0.24, y + (RIM if y > 0.32 else 0.0), z * (0.22 + RIM) / 0.22)
+            for x, y, z in brim[0]]
     return [(*brim, edge),
-            loft([(0.325, 0.132, 0.122), (0.37, 0.13, 0.12)], 10, [BAND]),
-            loft([(0.368, 0.13, 0.12), (0.45, 0.112, 0.1)], 10, [STRAW])]
+            loft([(0.325, 0.132, 0.122), (0.37, 0.13, 0.12)], 10, [c["band"]]),
+            loft([(0.368, 0.13, 0.12), (0.45, 0.112, 0.1)], 10, [c["straw"]])]
 
 
-def upper_arm():
-    return [loft([(0.05, 0.088, 0.086), (-0.06, 0.092, 0.09), (-0.17, 0.086, 0.082)], 8, TANS),
-            loft([(-0.15, 0.048, 0.048), (-0.31, 0.043, 0.043)], 6, [SKIN])]
+def upper_arm(c):
+    return [loft([(0.05, 0.088, 0.086), (-0.06, 0.092, 0.09), (-0.17, 0.086, 0.082)], 8, list(c["stripes"])),
+            loft([(-0.15, 0.048, 0.048), (-0.31, 0.043, 0.043)], 6, [c["skin"]])]
 
 
-def forearm():
-    return [ellipsoid((0.0, 0.0, 0.0), (0.046, 0.046, 0.046), 6, 4, SKIN),
-            loft([(0.0, 0.043, 0.043), (-0.25, 0.035, 0.035)], 6, [SKIN]),
-            box(-0.036, 0.036, -0.335, -0.235, -0.028, 0.034, SKIN)]
+def forearm(c):
+    return [ellipsoid((0.0, 0.0, 0.0), (0.046, 0.046, 0.046), 6, 4, c["skin"]),
+            loft([(0.0, 0.043, 0.043), (-0.25, 0.035, 0.035)], 6, [c["skin"]]),
+            box(-0.036, 0.036, -0.335, -0.235, -0.028, 0.034, c["skin"])]
 
 
-def thigh():
-    rib = [CORD, CORD, CORD_RIB]
+def thigh(c):
+    rib = [c["pants"], c["pants"], c["rib"]]
     return [loft([(0.04, 0.116, 0.12), (-0.2, 0.122, 0.126), (-0.43, 0.112, 0.116)], 12, rib)]
 
 
-def shin():
-    rib = [CORD, CORD, CORD_RIB]
-    return [ellipsoid((0.0, 0.0, 0.0), (0.114, 0.114, 0.118), 8, 4, CORD),
+def shin(c):
+    rib = [c["pants"], c["pants"], c["rib"]]
+    return [ellipsoid((0.0, 0.0, 0.0), (0.114, 0.114, 0.118), 8, 4, c["pants"]),
             loft([(0.02, 0.11, 0.115), (-0.25, 0.122, 0.127), (-0.40, 0.138, 0.142)], 12, rib)]
 
 
-def sneaker():
+def sneaker(c):
     foot = [(-0.07, -0.1), (0.07, -0.1), (0.09, -0.06), (0.092, 0.19), (0.06, 0.275), (-0.06, 0.275),
             (-0.092, 0.19), (-0.09, -0.06)]
     upper = [(x * 0.93, z * 0.96) for x, z in foot]
-    return [prism(foot, -0.12, lambda x, z: -0.072, [SOLE] * 8 + [SOLE_UNDER, SOLE]),
-            prism(upper, -0.075, lambda x, z: 0.05 - 0.22 * (z + 0.1), [SNEAKER] * 10)]
+    return [prism(foot, -0.12, lambda x, z: -0.072, [c["sole"]] * 8 + [c["sole_under"], c["sole"]]),
+            prism(upper, -0.075, lambda x, z: 0.05 - 0.22 * (z + 0.1), [c["sneaker"]] * 10)]
 
 
 PARTS = [("pelvis", pelvis), ("torso", shirt), ("head", head), ("hat", hat)]
@@ -334,7 +362,9 @@ def fk(p):
 
 
 # -------------------------------------------------------------------- moves
-# Each move is f(t, t0, t1) -> Pose for its stretch of the timeline [t0, t1).
+# A move is f(t, t0, t1, beat) -> Pose for its stretch [t0, t1) of the timeline; beat is
+# the song's beat length in seconds. Extra settings go to Routine.move as keywords.
+# rest, crouch, tuck and cart are single poses, for Routine.hold.
 
 def rest():
     p = Pose()
@@ -365,10 +395,21 @@ def tuck():
     return p
 
 
-def toprock(t, t0, t1, flair=0.0):
+def cart(side):
+    """Sideways halfway through a cartwheel (side +1: head to screen left): hold it on the
+    way to and from upside down (a headspin), so the turn always goes the same way round."""
+    p = Pose()
+    p.orient(rz(side * math.pi / 2))
+    for i in (0, 1):
+        p.arm(i, 0.1, 2.5, 0, 0.3)
+        p.leg(i, 0.0, 0.55, 0, 0.15, 0.2)
+    return p
+
+
+def toprock(t, t0, t1, beat, flair=0.0):
     """Indian step: one foot kicks out and crosses over each beat, the arms swing against
-    it, the body dips on the beat and the head nods."""
-    ph = t / BEAT
+    it, the body dips on the beat and the head nods. flair=1 throws one arm out wide."""
+    ph = t / beat
     k = math.floor(ph)
     w = ph - k
     s = 1 if k % 2 == 0 else 0           # which leg kicks this beat
@@ -387,9 +428,9 @@ def toprock(t, t0, t1, flair=0.0):
     return p
 
 
-def footwork(t, t0, t1):
-    """Down on one hand, legs kicking out to alternate sides, swaying round."""
-    ph = t / BEAT
+def footwork(t, t0, t1, beat):
+    """Down on one hand, legs kicking out to alternate sides each beat, swaying round."""
+    ph = t / beat
     k = math.floor(ph)
     w = ph - k
     c = smooth(w / 0.45)
@@ -410,7 +451,7 @@ def footwork(t, t0, t1):
     return blend(state(1 - s), state(s), c)
 
 
-def backspin(t, t0, t1, turns=2):
+def backspin(t, t0, t1, beat, turns=2):
     """On the upper back, knees hugged: whipped up to speed, then spinning down."""
     u = (t - t0) / (t1 - t0)
     u = min(max(u, 0.0), 1.0)
@@ -428,8 +469,8 @@ def backspin(t, t0, t1, turns=2):
     return p
 
 
-def windmill(t, t0, t1, turns=3):
-    """Rolling over the shoulders with the legs in a wide V, one turn a beat."""
+def windmill(t, t0, t1, beat, turns=3):
+    """Rolling over the shoulders with the legs in a wide V (give it a beat a turn)."""
     d = t1 - t0
     e = 0.18 * d
     x = min(max(t - t0, 0.0), d)
@@ -453,8 +494,9 @@ def windmill(t, t0, t1, turns=3):
     return p
 
 
-def headspin(t, t0, t1, turns=3):
-    """Upside down on the head, legs in a V, speeding up."""
+def headspin(t, t0, t1, beat, turns=3):
+    """Upside down on the head, legs in a V, speeding up. Hold cart(1) just before it and
+    cart(-1) just after it, and use Routine.hat_trick: the hat can't stay on."""
     u = min(max((t - t0) / (t1 - t0), 0.0), 1.0)
     th = 2 * math.pi * turns * (0.35 * u + 0.65 * u * u)
     p = Pose()
@@ -468,20 +510,9 @@ def headspin(t, t0, t1, turns=3):
     return p
 
 
-def cart(side):
-    """Sideways halfway through a cartwheel (side +1: head to screen left): the stop on the
-    way to and from upside down, so the turn always goes the same way round."""
-    p = Pose()
-    p.orient(rz(side * math.pi / 2))
-    for i in (0, 1):
-        p.arm(i, 0.1, 2.5, 0, 0.3)
-        p.leg(i, 0.0, 0.55, 0, 0.15, 0.2)
-    return p
-
-
-def stance(t, t0, t1):
-    """The b-boy stance: arms folded, leaning back, chin up, nodding to the scratch."""
-    nod = 0.08 * math.sin(2 * math.pi * (t - t0) / (BEAT / 2)) * smooth((t - t0) / 0.15)
+def stance(t, t0, t1, beat):
+    """The b-boy stance: arms folded, leaning back, chin up, nodding on the half beat."""
+    nod = 0.08 * math.sin(2 * math.pi * (t - t0) / (beat / 2)) * smooth((t - t0) / 0.15)
     p = Pose()
     p.orient(ry(-0.4))
     p.spine[:] = (-0.14, 0.1, 0.06)
@@ -492,8 +523,8 @@ def stance(t, t0, t1):
     return p
 
 
-def tada(t, t0, t1):
-    """Arms flung out wide (the hat has just landed on the head)."""
+def tada(t, t0, t1, beat):
+    """Arms flung out wide (in the Wrapped video, as the hat lands back on his head)."""
     w = smooth((t - t0) / 0.12)
     p = Pose()
     p.spine[:] = (-0.12 * w, 0, 0)
@@ -504,8 +535,9 @@ def tada(t, t0, t1):
     return p
 
 
-def freeze(t, t0, t1):
-    """A low freeze on one hand, body tipped sideways, legs folded up."""
+def freeze(t, t0, t1, beat):
+    """A low freeze on one hand, body tipped sideways, legs folded up; it settles with a
+    small wobble. Give it a short blend (0.1) to snap into it on a hit."""
     settle = math.exp(-(t - t0) / 0.12) * math.sin((t - t0) * 30) * 0.05
     p = Pose()
     p.orient(rz(1.2 + settle) @ ry(0.25))
@@ -519,41 +551,60 @@ def freeze(t, t0, t1):
 
 
 def still(pose):
-    return lambda t, t0, t1: pose
-
-
-BEAT = 0.625
+    return lambda t, t0, t1, beat: pose
 
 
 # -------------------------------------------------------------------- the routine
 class Routine:
-    """Moves and jumps on a timeline. Each move blends in from whatever came before it."""
+    """Moves and jumps on a timeline. Each move blends in from whatever came before it.
 
-    def __init__(self, spots):
-        self.spots = spots
+    beat: the song's beat in seconds (60 / BPM). spots: named floor points (x, y) on
+    screen. start: the spot he is standing on before his first jump; without one he is
+    hidden until a jump lands him somewhere (as in the Wrapped video's leap in)."""
+
+    def __init__(self, beat, spots=None, start=None):
+        self.beat = beat
+        self.spots = dict(spots or {})
+        self.start = start
         self.moves = []          # (t0, t1, f, blend)
         self.jumps = []          # (t0, t1, a, b, apex, spin)
         self.hat_off = None      # (time the hat flies off, time it lands back on the head)
 
+    def spot(self, a):
+        return self.spots[a] if isinstance(a, str) else a
+
     def move(self, t0, t1, f, blend=0.15, **kw):
-        self.moves.append((t0, t1, (lambda t, a, b: f(t, a, b, **kw)) if kw else f, blend))
+        """Do move f from t0 to t1, blending into it over `blend` seconds."""
+        self.moves.append((t0, t1, (lambda t, a, b, bt: f(t, a, b, bt, **kw)) if kw else f, blend))
 
     def hold(self, t0, t1, pose, blend=0.12):
+        """Hold a single pose (rest(), crouch(), cart(1) ...) from t0 to t1."""
         self.move(t0, t1, still(pose), blend)
 
     def jump(self, t0, t1, a, b, rise=1.0):
         """From spot a to spot b (names, or (x, y) floor points), landing at t1: an aerial
-        turning in the screen plane when it goes across, a twisting leap when it goes up or down."""
-        pa = self.spots[a] if isinstance(a, str) else a
-        pb = self.spots[b] if isinstance(b, str) else b
+        turning in the screen plane when it goes across, a twisting leap when it goes up or
+        down. rise: how far above the higher spot it goes, in screen units."""
+        pa, pb = self.spot(a), self.spot(b)
         dx = pb[0] - pa[0]
         spin = ("flip", -1.0 if dx > 0 else 1.0) if abs(dx) > 1.5 or isinstance(a, tuple) else ("twist", 1.0)
         self.jumps.append((t0, t1, pa, pb, max(pa[1], pb[1]) + rise, spin))
         self.move(t0, t1, self._air(t0, t1, spin), 0.08)
 
+    def leave(self, t, a, b, beats=1.0):
+        """Crouch, then jump from a to b, in the air for `beats` beats and landing at t."""
+        up = t - beats * self.beat
+        self.hold(up - 0.13, up, crouch())
+        self.jump(up, t, a, b)
+
+    def hat_trick(self, t_off, t_on):
+        """The hat flies off his head at t_off and lands back on it at t_on (a headspin in
+        between is the natural reason; have him upright by t_on)."""
+        self.hat_off = (t_off, t_on)
+
     @staticmethod
     def _air(t0, t1, spin):
-        def f(t, a, b):
+        def f(t, a, b, beat):
             u = (t - t0) / (t1 - t0)
             p = blend(blend(crouch(), tuck(), smooth(u / 0.3)), crouch(0.6), smooth((u - 0.72) / 0.28))
             if u < 1.0:
@@ -573,15 +624,15 @@ class Routine:
         if cur is None:
             return None
         t0, t1, f, b = self.moves[cur]
-        p = f(t, t0, t1)
+        p = f(t, t0, t1, self.beat)
         if cur > 0 and t < t0 + b:
             q0, q1, g, _ = self.moves[cur - 1]
-            p = blend(g(t, q0, q1), p, smooth((t - t0) / b))
+            p = blend(g(t, q0, q1, self.beat), p, smooth((t - t0) / b))
         return p
 
     def floor(self, t):
         """Where the feet are on screen, and how far through a jump (None on the ground)."""
-        home = None
+        home = None if self.start is None else self.spot(self.start)
         for t0, t1, pa, pb, apex, _ in self.jumps:
             if t < t0:
                 break
@@ -595,80 +646,30 @@ class Routine:
         return home, None
 
 
-def routine(music, spots):
-    """The dance, bar by bar against the song (96 BPM, a bar is 2.5 s)."""
-    B = music.BEAT
-    at = dict(music.CARDS)
-    drop = music.TIMES["drop"]
-    roll0, reveal = music.TIMES["reveal_roll"]
-    counted = music.TIMES["count"][1]
-    last = music.END - music.BAR                 # the final bar: drums stop, then one last hit
-    hit = last + 2 * B
-    r = Routine(spots)
-
-    def leave(t, a, b, beats=1.0):               # crouch, then jump to land on the next card's downbeat
-        r.hold(t - beats * B - 0.13, t - beats * B, crouch())
-        r.jump(t - beats * B, t, a, b)
-
-    x, y = spots["intro"]
-    r.jump(drop - 0.88, drop, (x, -10.8), "intro")             # leaps up from below onto the drop
-    r.move(drop, at["hours"] - B - 0.13, toprock, 0.25)
-    leave(at["hours"], "intro", "hours")
-    r.move(at["hours"], counted, toprock, 0.25)
-    r.move(counted, at["crew"] - B - 0.13, footwork, 0.3)          # down to the floor as the count lands
-    leave(at["crew"], "hours", "crew")
-    r.move(at["crew"], at["crew"] + 2.5, toprock, 0.25)
-    r.move(at["crew"] + 2.5, at["crew"] + 3.75, backspin, 0.3)
-    r.move(at["crew"] + 3.75, at["reactions"] - B - 0.13, toprock, 0.3)
-    leave(at["reactions"], "crew", "reactions")
-    r.move(at["reactions"], at["reactions"] + 2.5, toprock, 0.25, flair=1.0)
-    r.move(at["reactions"] + 2.5, at["reactions"] + 5.0, footwork, 0.3)
-    r.move(at["reactions"] + 5.0, at["reactions"] + 6.15, toprock, 0.3)
-    r.move(at["reactions"] + 6.15, at["venues"] - B - 0.13, stance, 0.1)   # the break: drums stop
-    leave(at["venues"], "reactions", "venues")
-    r.move(at["venues"], at["venues"] + 1.25, backspin, 0.25)  # straight into a spin on the impact
-    r.move(at["venues"] + 1.25, at["venues"] + 5.0, toprock, 0.3)
-    r.move(at["venues"] + 5.0, at["song"] - B - 0.13, footwork, 0.3)
-    leave(at["song"], "venues", "song")
-    # the hat trick: into a headspin as the drumroll starts, the hat flies off, and it lands
-    # back on his head on the reveal
-    r.move(at["song"], roll0, toprock, 0.25)
-    r.hold(roll0 - 0.1, roll0 + 0.08, cart(1), 0.16)
-    r.move(roll0 + 0.08, reveal - 0.42, headspin, 0.16)
-    r.hold(reveal - 0.42, reveal - 0.24, cart(-1), 0.16)
-    r.hold(reveal - 0.24, reveal - 0.06, crouch(0.5), 0.16)
-    r.move(reveal - 0.06, reveal + 0.55, tada, 0.08)
-    r.move(reveal + 0.55, at["summary"] - B - 0.13, toprock, 0.3)
-    r.hat_off = (roll0 + 0.06, reveal)
-    leave(at["summary"], "song", "summary")
-    r.move(at["summary"], at["summary"] + 3 * B, windmill, 0.3)
-    r.move(at["summary"] + 3 * B, at["summary"] + 5.0, toprock, 0.3)
-    r.move(at["summary"] + 5.0, at["teaser"] - B - 0.13, footwork, 0.3)
-    leave(at["teaser"], "summary", "teaser")
-    r.move(at["teaser"], at["teaser"] + 2.5, toprock, 0.25)
-    r.move(at["teaser"] + 2.5, at["teaser"] + 2.5 + 3 * B, windmill, 0.3)
-    r.move(at["teaser"] + 2.5 + 3 * B, last, toprock, 0.3)
-    r.move(last, hit - 0.1, footwork, 0.3)
-    r.move(hit - 0.1, music.END + 1.0, freeze, 0.1)           # and freeze on the last hit
-    return r
-
-
 # -------------------------------------------------------------------- the dancer
 class Dancer:
     """Builds the figure in its own Kit.plane, with a shadow on a plane just behind it;
-    update(t) poses it for time t."""
+    update(t) poses it for time t (hidden before his first move or first landing);
+    show(pose, floor) puts one pose anywhere, for stills.
 
-    def __init__(self, kit, routine):
+    look: colours to change from LOOK, e.g. {"pants": "#2f3a56"}. scale: screen units
+    per dancer unit (0.85: about 1.75 tall in the hat). depth: his Kit.plane; it has to
+    be in front of everything he should cover, his shadow's plane sits 1.3 behind it."""
+
+    def __init__(self, kit, routine, look=None, scale=SCALE, depth=DEPTH):
         self.kit, self.routine = kit, routine
-        self.plane = kit.plane(DEPTH)
+        self.scale, self.depth = scale, depth
+        c = dict(LOOK, **(look or {}))
+        self.plane = kit.plane(depth)
         self.root = kit.group(parent=self.plane)
-        self.root.scale = SCALE
+        self.root.scale = scale
         self.root.sz = FLAT
-        self.shadow = kit.circle(1.0, "#000000", parent=kit.plane(DEPTH - 1.3), segments=40)
+        self.shadow = kit.circle(1.0, "#000000", parent=kit.plane(depth - 1.3), segments=40)
         self.parts, self.verts = {}, {}
         for name, build in PARTS:
-            parts = build()
-            node = kit.solid(parts, light=(-0.35, 0.5, 0.8), ambient=0.6, parent=self.root, outline=(RIM, INK))
+            parts = build(c)
+            node = kit.solid(parts, light=(-0.35, 0.5, 0.8), ambient=0.6, parent=self.root,
+                             outline=(RIM, c["outline"]))
             self.parts[name] = node
             self.verts[name] = np.array([v for part in parts for v in part[0]], float)
         self.body = [n for n, _ in PARTS if n != "hat"]
@@ -713,18 +714,25 @@ class Dancer:
         return pos, rot
 
     def update(self, t):
+        """Pose him for time t from his routine."""
         p = self.routine.pose(t)
         floor, air = self.routine.floor(t)
         self.root.visible = self.shadow.visible = p is not None and floor is not None
-        if not self.root.visible:
-            return
+        if self.root.visible:
+            self.show(p, floor, air, self.hat_at(t))
+
+    def show(self, p, floor, air=None, hat=None):
+        """Put pose p (a Pose, e.g. rest() or toprock(t, 0, 1, beat)) with his feet at floor
+        (x, y on screen). air: how far through a jump (fades the shadow). hat: (position,
+        rotation) in dancer space while it is off his head, or False to leave it off."""
+        self.root.visible = self.shadow.visible = True
         tf = self.ground(p)
-        hat = self.hat_at(t)
-        if hat is not None:
+        self.parts["hat"].visible = hat is not False
+        if hat is not None and hat is not False:
             tf["hat"] = hat
         placed = self.view(tf, p.flip)
         self.root.x, self.root.y = floor
-        eye = np.array([-floor[0] / SCALE, -floor[1] / SCALE, (CAM_Z - DEPTH) / FLAT])
+        eye = np.array([-floor[0] / self.scale, -floor[1] / self.scale, (CAM_Z - self.depth) / FLAT])
         for name, (q, r) in placed.items():
             n = self.parts[name]
             n.x, n.y, n.z = q
@@ -732,8 +740,8 @@ class Dancer:
             n.outline.eye = eye
         # the shadow: as wide as the body over the floor, gone while it is in the air
         xs = [tf[n][0][0] for n in self.body]
-        w = min(max(0.5 * (max(xs) - min(xs)) + 0.32, 0.42), 1.2) * SCALE
-        self.shadow.x, self.shadow.y = floor[0] + SCALE * 0.5 * (max(xs) + min(xs)), floor[1]
+        w = min(max(0.5 * (max(xs) - min(xs)) + 0.32, 0.42), 1.2) * self.scale
+        self.shadow.x, self.shadow.y = floor[0] + self.scale * 0.5 * (max(xs) + min(xs)), floor[1]
         self.shadow.sx, self.shadow.sy = w, w * math.sin(TILT)
         k = 1.0 if air is None else max(1 - smooth(air / 0.15), smooth((air - 0.85) / 0.15))
         self.shadow.alpha = 0.2 * k

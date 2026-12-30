@@ -39,7 +39,7 @@ video folder name (or `all`), or leave it empty to render the newest video.
 | `.github/workflows/render.yml` | The GitHub Action: installs Blender 4.5 LTS and ffmpeg, renders, publishes. |
 | `videos/<name>/scene.py` | One video's scene: settings, `build(kit)`, and `on_frame(kit, frame, t)` for animation. |
 | `videos/<name>/music.py` | That video's soundtrack: `compose(synth, seconds)`. |
-| `videos/wrapped-2026/dancer.py` | The Wrapped video's low-poly breakdancer, his moves, and the routine timed to the song. |
+| `videos/wrapped-2026/routine.py` | The breakdancer's moves in the Wrapped video, timed to its song. |
 | `videos/<name>/release-notes.md` | Optional: shown at the top of that video's Release notes (links and the like). |
 | `ps1kit/kit.py` | The PS1 look: vertex lighting and fog, wobbly vertex snapping, warped textures, low resolution, 15-bit colour with dithering. |
 | `ps1kit/figure.py` | Low-poly people: rigid body parts posed with simple IK, and footwork that keeps feet planted. |
@@ -47,11 +47,14 @@ video folder name (or `all`), or leave it empty to render the newest video.
 | `motionkit/kit.py` | Flat motion graphics: shapes, text, pictures and lines as nodes you move, scale, turn and fade each frame. |
 | `motionkit/anim.py` | Easing and timing helpers (pops, slides, count-ups, beat pulses). |
 | `motionkit/art.py` | Colours and small numpy drawings for album covers, artwork and gradients. |
+| `motionkit/dancer.py` | The low-poly b-boy, ready for any video: his look, moves, routines and the hat trick (see `docs/dancer/`). |
 | `motionkit/fonts/` | Archivo Black and Poppins (SIL Open Font License, licences included). |
 | `tools/render_video.py` | Renders one video folder to `out/<name>/<name>.mp4`. |
 | `tools/pick_videos.py` | Decides which videos a push should render. |
 | `tools/text_ids.py` | Draws the text-ID sheets in `docs/text-ids/`. Changing it starts no render. |
+| `tools/dancer_sheet.py` | Draws the b-boy's reference sheet in `docs/dancer/`. Changing it starts no render. |
 | `docs/text-ids/` | One sheet per motion-graphics video showing every piece of text with its ID (see below). |
+| `docs/dancer/` | The b-boy's look and every move on one sheet, and how to use him in a new video. |
 | `archive/<name>/` | Finished videos kept as self-contained snapshots (their own copy of the code), so new work can't break them. Not rendered by pushes. See each folder's README. |
 
 ### Which videos a push renders
@@ -60,7 +63,7 @@ video folder name (or `all`), or leave it empty to render the newest video.
 - A push that changes only shared code (`ps1kit/`, `motionkit/`, `tools/`, the workflow)
   re-renders the most recently changed video.
 - A push that changes nothing above (for example, only this README or
-  `docs/`) renders nothing. `tools/text_ids.py` doesn't count either.
+  `docs/`) renders nothing. `tools/text_ids.py` and `tools/dancer_sheet.py` don't count either.
 
 ## Rendering on a computer
 
@@ -112,9 +115,10 @@ fit; pictures are drawn with numpy or loaded from PNG files (`Kit.picture`, used
 for emoji). Small 3D objects (`Kit.solid`, such as the vendor's low-poly head)
 light their own faces, since Workbench's flat light shades nothing, and can
 carry a thin dark outline (`outline=`): a slightly inflated copy that shows only
-the faces turned away from the camera. The Wrapped video's breakdancer
-(`videos/wrapped-2026/dancer.py`) is fifteen such parts posed every frame by
-forward kinematics. ffmpeg adds
+the faces turned away from the camera. The breakdancer (`motionkit/dancer.py`,
+first seen in the Wrapped video) is fifteen such parts posed every frame by
+forward kinematics, and any video can use him: see
+[`docs/dancer/`](docs/dancer/README.md). ffmpeg adds
 a light film grain (`video_filter` in `SETTINGS`).
 
 `SETTINGS` for these videos: `kit="motionkit"`, `resolution`, `fps`,

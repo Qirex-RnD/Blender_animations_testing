@@ -10,11 +10,12 @@ loading" teaser. Story progress bars run along the top, and the topographic
 contour lines (this year's Wrapped motif) pulse with the kick drum of the
 actual soundtrack. Colour wipes lead from card to card.
 
-On top of it all a low-poly b-boy (dancer.py) breaks to the beat: toprock,
-footwork, backspins, windmills and freezes, one open spot per card (SPOTS,
-clear of the text and of what Instagram's Reels screen covers), leaping to the
-next spot through each wipe. In the drumroll his Panama hat flies off in a
-headspin and lands back on his head on the reveal.
+On top of it all a low-poly b-boy (motionkit.dancer; his moves for this song
+are in routine.py) breaks to the beat: toprock, footwork, backspins, windmills
+and freezes, one open spot per card (SPOTS, clear of the text and of what
+Instagram's Reels screen covers), leaping to the next spot through each wipe.
+In the drumroll his Panama hat flies off in a headspin and lands back on his
+head on the reveal.
 
 Emoji pictures are Noto Emoji (see emoji/README.md).
 """
@@ -29,6 +30,7 @@ from motionkit import W, H, art
 from motionkit.anim import (count_up, in_cubic, in_out_cubic, lerp, out_back, out_cubic, out_expo,
                             progress, pulse)
 from motionkit.art import color, mix
+from motionkit.dancer import Dancer
 from ps1kit import synth
 
 _here = os.path.dirname(os.path.abspath(__file__))
@@ -42,7 +44,7 @@ def _load(name, path):
 
 
 music = _load("wrapped_music", os.path.join(_here, "music.py"))
-dancer = _load("wrapped_dancer", os.path.join(_here, "dancer.py"))
+routine = _load("wrapped_routine", os.path.join(_here, "routine.py"))
 
 SETTINGS = dict(
     title="Your 2026 Wrapped",
@@ -751,7 +753,7 @@ def build(kit):
         kit.cards.append(card)
     kit.ui = build_ui(kit)
     kit.wipes = build_wipes(kit)
-    kit.dancer = dancer.Dancer(kit, dancer.routine(music, SPOTS))
+    kit.dancer = Dancer(kit, routine.routine(music, SPOTS))
 
 
 def on_frame(kit, frame, t):
