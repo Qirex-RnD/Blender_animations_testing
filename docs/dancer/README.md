@@ -17,6 +17,7 @@ to the top right and freeze on the last hit".
 
 | Name | What he does | Notes |
 | --- | --- | --- |
+| `bounce` | Standing in one place, knees dipping on every beat, arms swinging loosely from side to side | the Wrapped video's groove between tricks |
 | `toprock` | Indian step: kicks and crosses over on every beat, arms swinging, head nodding | `flair=1` throws one arm out wide |
 | `footwork` | Down on one hand, kicking his legs out to alternate sides on each beat | |
 | `stance` | Arms folded, leaning back, nodding on the half beat | for a break in the music |
@@ -29,9 +30,9 @@ to the top right and freeze on the last hit".
 | hat trick | His hat flies off, tumbles high, and lands back on his head | |
 | `rest()`, `crouch()`, `tuck()`, `cart(1)` | Single poses to hold | |
 
-Moves blend smoothly into one another. `toprock` and `footwork` keep to the
-beat (the song's tempo is given once for the whole routine), counted from the
-start of the video.
+Moves blend smoothly into one another. `bounce`, `toprock` and `footwork` keep
+to the beat (the song's tempo is given once for the whole routine), counted
+from the start of the video.
 
 ## His look
 

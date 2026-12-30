@@ -11,7 +11,7 @@ contour lines (this year's Wrapped motif) pulse with the kick drum of the
 actual soundtrack. Colour wipes lead from card to card.
 
 On top of it all a low-poly b-boy (motionkit.dancer; his moves for this song
-are in routine.py) breaks to the beat: toprock, footwork, backspins, windmills
+are in routine.py) breaks to the beat: bounces, footwork, backspins, windmills
 and freezes, one open spot per card (SPOTS, clear of the text and of what
 Instagram's Reels screen covers), leaping to the next spot through each wipe.
 In the drumroll his Panama hat flies off in a headspin and lands back on his
@@ -72,14 +72,17 @@ STYLE = {"intro": (DEEP, CREAM), "hours": (PINK, INK), "crew": (LIME, INK), "rea
 
 # --------------------------------------------------------------- the band's year
 HOURS, MARKETS = 34, 10
-CREW = [("Alejandra", "my lovely girlfriend", "kiss.png"),         # (name, note, emoji after the note)
-        ("Felipe", "badass bass boi", None),
-        ("Assorted friends\nand neighbors", None, None)]
-REACTIONS = ["Dancing toddlers",
-             "Dancing parents with\nbabies and toddlers",
-             "Dancing geriatrics",                                   # + a dancing grandma
-             "Vendors vibin'",                                       # + a grooving low-poly head
-             "\u201cYou guys know the right kind\nof music for Farmer's Markets\u201d"]
+# (name, emoji after the name, note, emoji after the note)
+CREW = [("Alejandra", None, "my lovely girlfriend", "kiss.png"),
+        ("Felipe", "sunglasses.png", "badass bass wizard", None),
+        ("Assorted friends\nand neighbors", None, None, None)]
+# (words, emoji after them)
+REACTIONS = [("Dancing toddlers", "child.png"),
+             ("Dancing parents", "parent_baby.png"),
+             ("Dancing geriatrics", None),                           # + a dancing grandma
+             ("Vendors vibin'", None),                               # + a grooving low-poly head
+             ("\u201cYou guys know the right kind\nof music for Farmer's Markets\u201d", "cap_face.png")]
+# cap_face.png: a grinning face with a cap on sideways, made from two emoji (see emoji/README.md)
 VENUES = ["Union Market", "Monroe Street Market", "H Street Market", "The living room"]
 TEASER = [("New recordings", "mic.png", "To be published online, with\nplatform and other details TBD"),
           ("More gigs", "pin.png", "More markets, more living rooms\nand new venues altogether"),
@@ -306,8 +309,6 @@ def build_intro(kit, c):
     your = text(kit, "VitaminSounds", 1.3, CREAM, "display", -4.0, 3.3, p, 4, fit=8.0, ident="1A")
     year = centered(kit, "2026", 3.0, LIME, "display", 0.0, 1.35, p, 4, fit=8.0, ident="1B")
     wrapped = centered(kit, "WRAPPED", 1.6, PINK, "display", 0.0, -0.75, p, 5, fit=8.0, ident="1C")
-    sub = text(kit, "your year in VitaminSounds is ready", 0.44, CREAM, "semibold", -4.0, -2.25, p, 4,
-               ident="1D")
     sparks = [sparkle(kit, -3.4, 5.6, 0.35, LIME, p), sparkle(kit, 1.6, -3.4, 0.25, CREAM, p)]
     drop = music.TIMES["drop"]
 
@@ -323,7 +324,6 @@ def build_intro(kit, c):
         u = progress(t, drop, drop + 0.35)
         wrapped.alpha = 1.0 if t >= drop else 0.0
         wrapped.scale = lerp(1.9, 1.0, out_expo(u))
-        rise(sub, t, drop + 0.6)
         for s in sparks:
             twinkle(s, t, lv["kick"])
             s.alpha = progress(t, 1.0, 1.3)
@@ -337,7 +337,7 @@ def build_hours(kit, c):
     th = np.linspace(0, 2 * np.pi, 120, endpoint=False)
     circ = np.column_stack([np.cos(th), np.sin(th)])
     waves = [kit.line(circ, 0.07, "#ff7cc0", closed=True, parent=p, layer=1) for _ in range(9)]
-    head = centered(kit, "You performed", 0.6, INK, "semibold", 0.0, 4.5, p, 4, ident="2A")
+    head = centered(kit, "Performed", 0.6, INK, "semibold", 0.0, 4.5, p, 4, ident="2A")
     counter = centered(kit, str(HOURS), 4.6, INK, "display", 0.0, 1.45, p, 5, fit=8.2, ident="2B")
     unit = centered(kit, "hours of music", 0.95, INK, "bold", 0.0, -1.5, p, 5, fit=8.0, ident="2C")
     badge = pill(kit, f"at {MARKETS} Farmer's Markets!", None, 1.05, LIME, INK, 0.5, 0.0, -3.55, p, 6,
@@ -372,17 +372,19 @@ def build_crew(kit, c):
     top = centered(kit, "TOP THREE", big.text.obj.data.size, INK, "display", 0.0, 5.5, p, 4, ident="3A")
     colours, lengths = [INK, PURPLE, PINK], [8.0, 6.2, 4.4]
     rows = []
-    for i, (name, note, emo) in enumerate(CREW):
+    for i, (name, name_emo, note, emo) in enumerate(CREW):
         y = 2.55 - i * 2.75
         g = kit.group(0.0, y, layer=4, parent=p)
         g.bx, g.by = 0.0, y
         text(kit, str(i + 1), 1.1, INK, "display", -4.0, -0.5, g, 1, ident=f"3C{i + 1}")
-        text(kit, name, 0.62, INK, "bold", -2.85, 0.05, g, 1, leading=0.9, ident=f"3D{i + 1}")
-        e = None
+        nm = text(kit, name, 0.62, INK, "bold", -2.85, 0.05, g, 1, leading=0.9, ident=f"3D{i + 1}")
+        e = []
+        if name_emo:
+            e.append(emoji(kit, name_emo, 0.62, parent=g, layer=2, x=-2.85 + kit.width(nm) + 0.42, y=0.2))
         if note:
             nt = text(kit, note, 0.42, color(INK, 0.72), "semibold", -2.85, -0.62, g, 1, ident=f"3E{i + 1}")
             if emo:
-                e = emoji(kit, emo, 0.62, parent=g, layer=2, x=-2.85 + kit.width(nt) + 0.42, y=-0.47)
+                e.append(emoji(kit, emo, 0.62, parent=g, layer=2, x=-2.85 + kit.width(nt) + 0.42, y=-0.47))
         track = kit.rect(8.0, 0.36, color(INK, 0.1), radius=0.18, parent=g, layer=0, y=-1.35)
         fill = bar(kit, lengths[i], 0.36, colours[i], -4.0, -1.35, g, 0.5)
         rows.append((g, track, fill, e))
@@ -398,10 +400,10 @@ def build_crew(kit, c):
             slide(g, t, ti, dx=-1.2, dur=0.5)
             g.alpha = progress(t, ti, ti + 0.25)
             fill.sx = out_cubic(progress(t, ti + 0.1, ti + 0.8))
-            if e is not None:
-                pop(e, t, ti + 0.6, 0.45)
-                e.scale *= 1 + 0.12 * lv["kick"]
-                e.rot = 0.12 * math.sin(3.0 * t)
+            for j, ej in enumerate(e):
+                pop(ej, t, ti + 0.6 + 0.12 * j, 0.45)
+                ej.scale *= 1 + 0.12 * lv["kick"]
+                ej.rot = 0.12 * math.sin(3.0 * t + 1.7 * j)
     c.update = update
 
 
@@ -412,7 +414,7 @@ def build_reactions(kit, c):
     star = kit.star(4, 0.6, 0.17, LIME, parent=p, layer=3, x=3.6, y=6.2)
     head_plane = kit.plane(2.0, parent=p, layer=6)        # the 3D head turns in front of the flat rows
     rows, extras = [], {}
-    for i, words in enumerate(REACTIONS):
+    for i, (words, emo) in enumerate(REACTIONS):
         g = kit.group(0.0, 3.45 - i * 1.8, layer=3, parent=p)
         g.bx, g.by = g.x, g.y
         hl = None
@@ -424,6 +426,10 @@ def build_reactions(kit, c):
         tt = text(kit, words, 0.56, CREAM, "bold", -3.0, 0.08 if two else -0.2, g, 2, fit=7.0, leading=0.9,
                   ident=f"4C{i + 1}")
         end = -3.0 + kit.width(tt)
+        if emo:                                             # centred on the line, or on both lines
+            w = 0.62 if two else 0.72
+            pic = emoji(kit, emo, w, parent=g, layer=3, x=end + 0.2 + w / 2, y=-0.12 if two else -0.08)
+            extras.setdefault("emoji", []).append(pic)
         if i == 2:
             gm = emoji(kit, "grandma.png", 1.05, parent=g, layer=3, x=end + 0.8, y=0.0)
             gm.bx = gm.x
@@ -453,6 +459,9 @@ def build_reactions(kit, c):
         gm.x = gm.bx + 0.1 * math.sin(math.pi * beat)
         gm.y = 0.14 * abs(math.sin(math.pi * beat))
         gm.scale = 1 + 0.08 * lv["kick"]
+        for j, pic in enumerate(extras["emoji"]):          # the other emoji bob along on the kick
+            pic.scale = 1 + 0.1 * lv["kick"]
+            pic.rot = 0.12 * math.sin(math.pi * beat + 2.1 * j)
         h, g4 = extras["head"], rows[3][0]                  # vendor's head: turns all the way round, nods on the kick
         h.x, h.y = g4.x + extras["head_at"], g4.y + 0.1 + 0.05 * lv["kick"]
         h.alpha = g4.alpha
@@ -559,7 +568,7 @@ def build_summary(kit, c):
                                sun=(0.78, 0.62, 0.26, CREAM)), radius=0.35, parent=artwork)
     tag = text(kit, "2026", 1.25, CREAM, "display", -3.75, 2.85, p, 4, ident="7A")
     cols = []
-    crew = [name.replace("\n", "\n     ") for name, _, _ in CREW]       # indent a wrapped name's second line
+    crew = [name.replace("\n", "\n     ") for name, _, _, _ in CREW]       # indent a wrapped name's second line
     for x, label, items, ids in ((-4.0, "Top Collaborators", crew, "7B 7C"),
                                  (0.35, "Top Venues", VENUES, "7D 7E")):
         head_id, row_id = ids.split()

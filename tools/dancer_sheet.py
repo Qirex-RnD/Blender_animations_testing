@@ -39,7 +39,7 @@ POSES = [
     ("from behind", "", "turned(math.pi)", True),
     ("look={...}", "recoloured", "rest()", True),
     ("toprock", "Indian step, on the beat", "toprock(0.5 * B, 0, 9, B)", True),
-    ("toprock, flair=1", "one arm thrown wide", "toprock(2.45 * B, 0, 9, B, flair=1.0)", True),
+    ("bounce", "in place, arms swinging", "bounce(0.02 * B, 0, 9, B)", True),
     ("footwork", "on one hand, kicking out", "footwork(0.7 * B, 0, 9, B)", True),
     ("stance", "arms folded, nodding", "stance(0.4, 0, 2, B)", True),
     ("backspin", "two turns, spinning down", "backspin(0.45, 0, 1.25, B)", True),

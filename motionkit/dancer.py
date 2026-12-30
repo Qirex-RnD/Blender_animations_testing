@@ -24,7 +24,7 @@ Use it in a scene:
 
 A spot is where his feet go on screen (x, y in screen units); keep about 1.8 units of
 clear space above it and 1.3 either side for spins. Moves blend into each other.
-Rhythmic moves (toprock, footwork) follow the beat from t = 0, so start the song on a
+Rhythmic moves (bounce, toprock, footwork) follow the beat from t = 0, so start the song on a
 downbeat. Routine.hat_trick makes his hat fly off and land back on his head.
 Dancer(look={...}) recolours him (see LOOK), scale= sizes him, depth= sets the plane
 he dances on (in front of everything else in the scene).
@@ -425,6 +425,29 @@ def toprock(t, t0, t1, beat, flair=0.0):
     p.arm(s, -0.25 * bump + 0.15, 0.3, 0.2, 1.2 + 0.2 * bump)
     p.arm(o, 0.75 * bump + 0.25 + 0.6 * flair, 0.3 + 0.5 * flair * bump, 0.2, 1.4 - 0.5 * bump - 0.5 * flair)
     p.off[0] = 0.06 * SIDE[s] * bump
+    return p
+
+
+def bounce(t, t0, t1, beat, swing=1.0):
+    """Standing in one place, knees dipping on every beat, arms swinging loosely from side
+    to side (to one side on one beat, the other side on the next), the body and head going
+    along with them. swing scales the arm swing."""
+    ph = t / beat
+    w = ph - math.floor(ph)
+    dip = math.exp(-((w if w < 0.5 else w - 1.0) / 0.26) ** 2)     # 1 on the beat: knees bent
+    sw = math.cos(math.pi * (ph - 0.08))                # +1: arms over to screen left; trails the dip a little
+    a = 0.55 * swing * sw
+    k = 0.15 + 0.75 * dip
+    p = Pose()
+    p.orient(ry(0.14 * sw))
+    p.spine[:] = (0.05 + 0.12 * dip, -0.12 * sw, 0.07 * sw)
+    p.neck[:] = (0.18 * dip - 0.06, 0.1 * sw, -0.06 * sw)
+    for i in (0, 1):
+        s = SIDE[i]
+        p.leg(i, 0.5 * k, 0.08, 0.3, k, -0.5 * k)       # feet flat: thigh, shin and foot angles cancel
+        across = max(0.0, s * a)                        # this arm swinging over in front of the body
+        p.arm(i, 0.22 + 0.6 * across, 0.15 - s * a, 0.0, 0.5 + 0.2 * dip)
+    p.off[0] = -0.03 * sw
     return p
 
 

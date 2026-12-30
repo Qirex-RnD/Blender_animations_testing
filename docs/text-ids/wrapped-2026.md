@@ -12,8 +12,7 @@ For a version you can zoom, download [wrapped-2026.pdf](wrapped-2026.pdf): one c
 | 1A | 1 Intro | VitaminSounds |
 | 1B | 1 Intro | 2026 |
 | 1C | 1 Intro | WRAPPED |
-| 1D | 1 Intro | your year in VitaminSounds is ready |
-| 2A | 2 Hours performed | You performed |
+| 2A | 2 Hours performed | Performed |
 | 2B | 2 Hours performed | 34 |
 | 2C | 2 Hours performed | hours of music |
 | 2D | 2 Hours performed | at 10 Farmer's Markets! |
@@ -26,7 +25,7 @@ For a version you can zoom, download [wrapped-2026.pdf](wrapped-2026.pdf): one c
 | 3D2 | 3 Collaborators | Felipe |
 | 3D3 | 3 Collaborators | Assorted friends / and neighbors |
 | 3E1 | 3 Collaborators | my lovely girlfriend |
-| 3E2 | 3 Collaborators | badass bass boi |
+| 3E2 | 3 Collaborators | badass bass wizard |
 | 4A | 4 Audience reactions | Top five / audience reactions |
 | 4B1 | 4 Audience reactions | 1 |
 | 4B2 | 4 Audience reactions | 2 |
@@ -34,7 +33,7 @@ For a version you can zoom, download [wrapped-2026.pdf](wrapped-2026.pdf): one c
 | 4B4 | 4 Audience reactions | 4 |
 | 4B5 | 4 Audience reactions | 5 |
 | 4C1 | 4 Audience reactions | Dancing toddlers |
-| 4C2 | 4 Audience reactions | Dancing parents with / babies and toddlers |
+| 4C2 | 4 Audience reactions | Dancing parents |
 | 4C3 | 4 Audience reactions | Dancing geriatrics |
 | 4C4 | 4 Audience reactions | Vendors vibin' |
 | 4C5 | 4 Audience reactions | “You guys know the right kind / of music for Farmer's Markets” |
